@@ -450,3 +450,155 @@ It does not replace:
 
 All financial and environmental results depend
 on the supplied data and modelling assumptions.
+
+## 13. PM Surya Ghar Subsidy Reference
+
+Authority:
+Ministry of New and Renewable Energy (MNRE)
+
+Scheme:
+PM Surya Ghar: Muft Bijli Yojana
+
+Published individual residential CFA:
+- First 2 kWp: INR 30000/kWp
+- Additional capacity from 2 to 3 kWp:
+  INR 18000/kWp
+- Capacity beyond 3 kWp:
+  No additional subsidy
+- Maximum individual CFA: INR 78000
+
+Group housing and RWA common facilities:
+- CFA: INR 18000/kWp
+- Maximum supported capacity: 500 kWp
+- Subject to 3 kWp per household
+- Existing individual rooftop installations
+  count towards the applicable capacity limit.
+
+Official sources:
+
+https://mnre.gov.in/static/uploads/2025/07/5307df6a2e5fa7bdf8a5efa80a5ab29c.pdf
+
+https://mnre.gov.in/static/uploads/2025/07/fa89c9df8a171d9bfb30e3c7124fd12e.pdf
+
+National portal:
+https://www.pmsuryaghar.gov.in/
+
+SOLARPACT implementation policy:
+
+- Default subsidy remains zero.
+- Subsidies are configurable financial inputs.
+- Individual and community subsidies are separate.
+- Group housing subsidy must not automatically
+  be applied to household VNM arrangements.
+- Eligibility requires official confirmation.
+- Subsidy approval is not guaranteed.
+
+Verification status:
+Published central subsidy structure sourced.
+Project-specific eligibility and subsequent
+regulatory amendments require confirmation.
+
+## 14. Electricity Tariff and Export References
+
+Research date: 2026-12-17
+
+### Residential Electricity Tariff
+
+Authority: KERC
+Reference: Combined Tariff Order 2025
+Applicable financial year: 2026-27
+Consumer category: LT-1 Domestic
+
+Reference base energy tariff:
+INR 5.80/kWh
+
+Reference fixed charge:
+INR 150/kW/month
+
+Status:
+Corroborated through secondary tariff references.
+Direct primary tariff schedule confirmation pending.
+
+Source:
+https://www.energymap.in/tariffs
+
+Additional charges, taxes, fuel adjustments
+and government electricity benefits may apply.
+
+### Solar Export Tariff
+
+Authority: KERC
+Order date: 25 August 2026
+Reference: KERC/S/F-32/V-29/2407
+
+Control period:
+25 August 2026 to 30 June 2029,
+unless superseded earlier.
+
+Published tariff categories:
+
+- Domestic 1-10 kW without subsidy:
+  INR 3.89/kWh
+
+- Subsidized domestic 1-2 kW:
+  INR 1.96/kWh
+
+- Subsidized domestic above 2-3 kW:
+  INR 2.14/kWh
+
+- Subsidized domestic above 3 kW:
+  INR 2.58/kWh
+
+- Other eligible DSPV, DCR category:
+  INR 3.11/kWh
+
+- Other eligible DSPV, non-DCR category:
+  INR 2.34/kWh
+
+Source transcription:
+https://studylib.net/doc/29192758/kerc-tarrif-order-for-solar
+
+Official BESCOM portal:
+https://srtpv.bescom.org/SRTPV/
+
+### Virtual Net Metering Compensation
+
+BESCOM Common SOP:
+12 May 2026
+
+Eligible net exported energy is compensated
+at 75 percent of the applicable generic tariff.
+
+Calculated reference rates:
+
+DCR category:
+3.11 * 0.75 = INR 2.3325/kWh
+
+Non-DCR category:
+2.34 * 0.75 = INR 1.755/kWh
+
+Official SOP:
+https://srtpv.bescom.org/SRTPV/document/Common%20SOP%20VNM_GNM%2012.05.2026.pdf
+
+### Implementation Policy
+
+- Tariffs remain configurable inputs.
+- Subsidies remain zero unless eligibility
+  is established.
+- Published tariffs are not universally
+  applicable to all solar installations.
+- Export compensation depends on metering
+  arrangement, commissioning date, applicable
+  regulations and utility approval.
+- Annual energy balance does not reproduce
+  monthly utility settlement.
+- Fixed charges and additional levies are
+  not explicitly modelled.
+- SOLARPACT provides indicative estimates,
+  not official electricity bill predictions.
+
+Verification status:
+Regulatory framework and published reference
+rates identified. Primary tariff order review,
+subsequent amendments and project-specific
+eligibility require confirmation.
