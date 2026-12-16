@@ -26,6 +26,7 @@ jobs:
   osm:
     permissions:
       contents: write
+      actions: read
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.fetch_osm)
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +35,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install shapely
+      - name: Restore previously retrieved OSM artifact
+        if: github.ref == 'refs/heads/automated-completion'
+        uses: actions/download-artifact@v4
+        with:
+          name: verified-osm-footprints
+          run-id: 49875699953
+          github-token: ${{ github.token }}
+          path: data
       - run: |
           if [ ! -s data/christ_buildings.geojson ]; then
             python scripts/cache_osm_buildings.py
