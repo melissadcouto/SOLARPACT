@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from ui.results_view import render_extended_results
+from ui.results_view import render_extended_results, format_value
 
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -48,10 +48,22 @@ def render_inputs():
         DATA_DIR / "households.csv"
     )
 
-    st.title("SOLARPACT")
-    st.caption(
-        "Team HELIO X | Community Solar Decision Support"
-    )
+    st.markdown("""
+<style>
+.solar-hero {background: linear-gradient(115deg,#123b2d,#245a40); color:#fff;
+ padding:clamp(20px,4vw,42px); border-radius:20px; margin-bottom:20px;}
+.solar-hero h1 {color:#fff; font-size:clamp(32px,5vw,52px); margin:8px 0;}
+.solar-hero p {color:#e5eee5; max-width:700px; margin:8px 0;}
+.solar-kicker {color:#f5c86b; font-size:12px; letter-spacing:2px; font-weight:700;}
+[data-testid="stMetric"] {border:1px solid #b9c9be; border-radius:14px; padding:14px;}
+</style>
+<section class="solar-hero">
+<div class="solar-kicker">HELIO X · COMMUNITY ENERGY INTELLIGENCE</div>
+<h1>SOLARPACT</h1>
+<p>Powered by community. Driven by sunlight.</p>
+<p>Explore rooftop potential, plan affordable shared solar and distribute energy fairly.</p>
+</section>
+""", unsafe_allow_html=True)
 
     st.info(
         "Demonstration mode: manual rooftop inputs "
@@ -308,7 +320,16 @@ def render_dashboard(results):
         "professional structural assessment."
     )
 
-    render_extended_results(results)
+    st.subheader("Your community at a glance")
+    a, b, c = st.columns(3)
+    a.metric("Annual clean energy", format_value(results["solar"]["annual_generation_kwh"], " kWh"))
+    b.metric("Annual net savings", format_value(results["finance"]["annual_net_savings_inr"], " INR"))
+    c.metric("Annual CO₂ avoided", format_value(results["impact"]["annual_co2_avoided_tonnes"], " tonnes"))
+
+    tabs = st.tabs(["Solar generation", "Financial feasibility", "FairShare", "Shared solar", "Optimizer", "Climate impact"])
+    for tab, key in zip(tabs, ["solar", "finance", "fairshare", "community", "optimization", "impact"]):
+        with tab:
+            render_extended_results({key: results[key]})
 
     st.divider()
     st.header("Structural Shading")
