@@ -7,9 +7,9 @@
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red)
-![Tests](https://img.shields.io/badge/Tests-111%20Passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-137%20Passed-brightgreen)
 ![Backend](https://img.shields.io/badge/Backend-Integrated-brightgreen)
-![Frontend](https://img.shields.io/badge/Frontend-In%20Progress-orange)
+![Frontend](https://img.shields.io/badge/Frontend-React%20Prototype-blue)
 
 | Project Information | Details |
 |---|---|
@@ -99,8 +99,7 @@ eligibility and utility approval.
 The computational backend is implemented, integrated
 and tested.
 
-Complete dashboard integration and real-world building
-data integration remain in progress.
+The repository includes 922 cached OSM building footprints, a Streamlit fallback and a React/FastAPI prototype. React feature parity and browser validation remain pending.
 
 ---
 
@@ -507,7 +506,10 @@ Detailed function interfaces are documented in
 | Technology | Purpose |
 |---|---|
 | Python 3.12 | Core programming language |
-| Streamlit | Interactive web application |
+| Streamlit | Fallback interactive web application |
+| React / Vite | New frontend |
+| FastAPI / Uvicorn | Local API server |
+| Leaflet | Interactive rooftop map |
 | Pandas | Dataset processing |
 | NumPy | Numerical calculations |
 | Plotly | Interactive visualisations |
@@ -527,13 +529,13 @@ Detailed function interfaces are documented in
 | Data | Source | Status |
 |---|---|---|
 | Solar irradiance | NASA POWER | Cached Bengaluru dataset |
-| Building footprints | OpenStreetMap | Neighbourhood integration in progress |
+| Building footprints | OpenStreetMap | 922 cached building footprints |
 | Household demand | Synthetic dataset | Available |
 | Electricity tariff | Configurable assumption | Requires regional verification |
 | Installation cost | Configurable assumption | Illustrative |
 | Subsidy | Configurable assumption | Eligibility requires verification |
 | Grid emission factor | CEA historical reference | Scientific documentation in progress |
-| Building heights | Geometry inputs and estimates | Real-world integration pending |
+| Building heights | Geometry inputs and estimates | OSM tags or estimated heights |
 
 ### External References
 
@@ -543,7 +545,7 @@ Detailed function interfaces are documented in
 - PM Surya Ghar: https://pmsuryaghar.gov.in/
 
 Detailed scientific source documentation is
-being prepared in `docs/scientific_sources.md`.
+available in `docs/scientific_sources.md`.
 
 OpenStreetMap data requires appropriate attribution
 when incorporated into the application.
@@ -637,11 +639,10 @@ cd SOLARPACT
 ### Select the Integration Branch
 
 ```bash
-git switch integration
+git switch automated-completion
 ```
 
-During development, the integrated application
-is maintained on the integration branch.
+The enhanced prototype is maintained on automated-completion pending review into integration.
 
 ### Create the Virtual Environment
 
@@ -669,7 +670,26 @@ source .venv/bin/activate
 uv pip install -r requirements.txt
 ```
 
-### Launch the Application
+### Launch React and FastAPI (recommended prototype)
+
+Install Node.js (CI uses Node 22). From the repository root:
+
+```powershell
+uv pip install -r requirements-api.txt
+python -m uvicorn api:app --port 8000
+```
+
+Keep that terminal running. In a second PowerShell terminal from the repository root:
+
+```powershell
+cd web
+npm.cmd install
+npm.cmd run dev
+```
+
+Open http://localhost:5173. On macOS/Linux use npm instead of npm.cmd. API documentation is at http://127.0.0.1:8000/docs. The API root is not a website. Map tiles and the current hero photograph require internet access.
+
+### Launch the Streamlit fallback
 
 ```bash
 python -m streamlit run app.py
@@ -679,8 +699,7 @@ Local application address:
 
 http://localhost:8501
 
-Complete interactive execution requires the final
-dashboard and its required input controls.
+The Streamlit fallback exposes additional scientific and financial controls not yet migrated to React.
 
 The current backend can be validated independently
 using the automated test suite.
@@ -689,25 +708,7 @@ using the automated test suite.
 
 ## 20. Testing and Validation
 
-The SOLARPACT backend has passed 111 automated
-tests in a combined regression test run.
-
-| Test Category | Passed |
-|---|---:|
-| FairShare Allocation | 17 |
-| Budget Optimisation | 23 |
-| Community Comparison | 15 |
-| Financial Reconciliation | 15 |
-| Application Integration | 20 |
-| Solar and Shading Integration | 1 |
-| Advanced Application Integration | 20 |
-| Total | 111 |
-
-### Verified Results
-
-- Passed: 111
-- Failed: 0
-- Skipped: 0
+GitHub Actions [run 49889169073](https://github.com/melissadcouto/SOLARPACT/actions/runs/49889169073) verified 137 passing tests, default and mapped-rooftop API responses, and the Vite production build at commit fbdaf5c. This is not a full browser end-to-end test.
 
 ### Run All Tests
 
@@ -800,13 +801,14 @@ avoided through solar electricity generation.
 - [x] Budget optimisation.
 - [x] Environmental impact assessment.
 - [x] Central backend integration.
-- [x] 111 passing automated tests.
+- [x] 137 passing automated tests.
 - [x] Streamlit configuration.
-- [ ] Complete interactive dashboard.
-- [ ] Real neighbourhood building dataset.
-- [ ] Scientific reference documentation.
+- [x] Streamlit dashboard and initial React prototype.
+- [ ] React feature parity and visual redesign.
+- [x] Real neighbourhood building dataset (922 OSM footprints).
+- [x] Scientific reference documentation (eligibility and assumptions still require verification).
 - [ ] End-to-end browser validation.
-- [ ] Cloud deployment.
+- [ ] Cloud deployment (outside current local-demo scope).
 - [ ] Final demonstration.
 
 ---
@@ -872,6 +874,7 @@ Current limitations include:
 | solar-analytics | Scientific and financial analytics |
 | frontend-roof | Rooftop assessment and dashboard development |
 | integration | Combined application and testing |
+| automated-completion | Enhanced local prototype and CI |
 
 Team members develop their assigned modules
 using shared function contracts.
