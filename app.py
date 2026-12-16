@@ -1,3 +1,4 @@
+
 """
 SOLARPACT - Main Application
 Team HELIO X
@@ -54,7 +55,12 @@ def reconcile_finance(
     fairshare,
     annual_generation,
 ):
-    """Align financial savings with household energy credits."""
+    """
+    Align financial savings with household energy credits.
+
+    The primary FairShare model excludes export revenue.
+    Financial export scenarios are calculated separately.
+    """
 
     finance = finance.copy()
 
@@ -106,6 +112,9 @@ def reconcile_finance(
         "annual_utilized_energy_kwh":
             annual_utilized_energy,
 
+        "annual_consumption_savings_inr":
+            annual_gross_savings,
+
         "annual_gross_savings_inr":
             annual_gross_savings,
 
@@ -114,6 +123,18 @@ def reconcile_finance(
 
         "monthly_net_savings_inr":
             annual_net_savings / 12,
+
+        "annual_surplus_energy_kwh":
+            annual_unutilized_energy,
+
+        "annual_exported_energy_kwh":
+            0.0,
+
+        "annual_uncompensated_energy_kwh":
+            annual_unutilized_energy,
+
+        "annual_export_revenue_inr":
+            0.0,
 
         "payback_years":
             payback,
@@ -174,12 +195,50 @@ def reconcile_community(community, finance):
     return community
 
 
+def resolve_shading(inputs):
+    """
+    Resolve optional monthly shading data.
+
+    Accept either a prepared monthly shading DataFrame
+    or projected building geometry supplied by the UI.
+    """
+
+    monthly_shading = inputs.get("monthly_shading")
+
+    if monthly_shading is not None:
+        return monthly_shading, "Provided monthly shading"
+
+    shading_geometry = inputs.get("shading_geometry")
+
+    if shading_geometry is None:
+        return None, "Structural shading not modelled"
+
+    from engines.shading import calculate_monthly_shading
+
+    monthly_shading = calculate_monthly_shading(
+        target_polygon=shading_geometry["target_polygon"],
+        target_height_m=shading_geometry["target_height_m"],
+        neighbours=shading_geometry["neighbours"],
+        latitude=shading_geometry.get("latitude", 12.9716),
+        longitude=shading_geometry.get("longitude", 77.5946),
+        year=shading_geometry.get("year", 2025),
+        direct_fraction=shading_geometry.get(
+            "direct_fraction", 0.75
+        ),
+    )
+
+    return monthly_shading, "Estimated structural shading"
+
+
 def calculate_results(inputs, monthly_ghi):
     """Connect all SOLARPACT calculation engines."""
 
     from engines.roof import assess_roof
     from engines.solar import calculate_generation
-    from engines.finance import calculate_finance
+    from engines.finance import (
+        calculate_finance,
+        compare_financial_scenarios,
+    )
     from engines.impact import calculate_impact
     from engines.fairshare import allocate_energy
     from engines.community import compare_community
@@ -197,6 +256,7 @@ def calculate_results(inputs, monthly_ghi):
     ) * 12
 
     # 1. Rooftop assessment
+
     roof = assess_roof(
         total_area_m2=inputs["total_area_m2"],
         usable_fraction=inputs["usable_fraction"],
@@ -205,18 +265,27 @@ def calculate_results(inputs, monthly_ghi):
 
     max_capacity = roof["max_capacity_kw"]
 
-    # 2. Estimate solar yield per installed kWp
+    # 2. Optional structural shading
+
+    monthly_shading, shading_model = resolve_shading(
+        inputs
+    )
+
+    # 3. Estimate shading-adjusted solar yield
+
     reference_solar = calculate_generation(
         capacity_kw=1.0,
         monthly_ghi=monthly_ghi,
         performance_ratio=inputs["performance_ratio"],
+        monthly_shading=monthly_shading,
     )
 
     annual_yield = reference_solar[
         "annual_yield_kwh_per_kw"
     ]
 
-    # 3. Optimise system capacity
+    # 4. Optimise system capacity
+
     optimization = optimize_capacity(
         max_capacity_kw=max_capacity,
         budget_inr=inputs["budget_inr"],
@@ -236,7 +305,8 @@ def calculate_results(inputs, monthly_ghi):
         horizon_years=inputs["horizon_years"],
     )
 
-    # 4. Interactive installation priority
+    # 5. Interactive installation priority
+
     scenario_options = {
         "Budget First": "budget_first",
         "Savings First": "savings_first",
@@ -277,11 +347,13 @@ def calculate_results(inputs, monthly_ghi):
 
     capacity = float(selected["capacity_kw"])
 
-    # 5. Calculate solar generation
+    # 6. Solar generation
+
     solar = calculate_generation(
         capacity_kw=capacity,
         monthly_ghi=monthly_ghi,
         performance_ratio=inputs["performance_ratio"],
+        monthly_shading=monthly_shading,
     )
 
     annual_generation = solar[
@@ -292,7 +364,8 @@ def calculate_results(inputs, monthly_ghi):
         "average_monthly_generation_kwh"
     ]
 
-    # 6. Calculate household energy allocation
+    # 7. FairShare household allocation
+
     fairshare = allocate_energy(
         households=households,
         monthly_generation_kwh=monthly_generation,
@@ -304,13 +377,44 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
-    # 7. Financial analysis
+    # 8. Installation costs and subsidy safeguards
+
     gross_cost = capacity * inputs["cost_per_kw"]
 
+    requested_subsidy = inputs[
+        "community_subsidy_inr"
+    ]
+
+    requested_individual_subsidy = inputs[
+        "individual_subsidy_inr"
+    ]
+
+    if requested_subsidy < 0:
+        raise ValueError(
+            "Community subsidy cannot be negative."
+        )
+
+    if requested_individual_subsidy < 0:
+        raise ValueError(
+            "Individual subsidy cannot be negative."
+        )
+
     subsidy = min(
-        inputs["community_subsidy_inr"],
+        requested_subsidy,
         gross_cost,
     )
+
+    individual_gross_cost = (
+        inputs["individual_capacity_kw"]
+        * inputs["cost_per_kw"]
+    )
+
+    individual_subsidy = min(
+        requested_individual_subsidy,
+        individual_gross_cost,
+    )
+
+    # 9. Primary FairShare financial model
 
     finance = calculate_finance(
         capacity_kw=capacity,
@@ -327,20 +431,58 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
-    # Reconcile pooled savings with household credits
     finance = reconcile_finance(
         finance=finance,
         fairshare=fairshare,
         annual_generation=annual_generation,
     )
 
-    # 8. Environmental impact
+    # 10. Alternative financial scenarios
+    # These are separate pooled-demand simulations.
+    # Their savings are not added to FairShare savings.
+
+    self_consumption_fraction = inputs.get(
+        "self_consumption_fraction", 0.60
+    )
+
+    export_tariff = inputs.get(
+        "export_tariff", 0.0
+    )
+
+    export_fraction = inputs.get(
+        "export_fraction", 1.0
+    )
+
+    vnm_credit_utilization = inputs.get(
+        "vnm_credit_utilization",
+        inputs["credit_utilization"],
+    )
+
+    financial_scenarios = compare_financial_scenarios(
+        capacity_kw=capacity,
+        annual_generation_kwh=annual_generation,
+        annual_demand_kwh=annual_demand,
+        cost_per_kw=inputs["cost_per_kw"],
+        tariff=inputs["tariff"],
+        subsidy_inr=subsidy,
+        annual_maintenance_rate=inputs[
+            "annual_maintenance_rate"
+        ],
+        self_consumption_fraction=self_consumption_fraction,
+        export_tariff=export_tariff,
+        export_fraction=export_fraction,
+        vnm_credit_utilization=vnm_credit_utilization,
+    )
+
+    # 11. Environmental impact
+
     impact = calculate_impact(
         annual_generation_kwh=annual_generation,
         emission_factor=inputs["emission_factor"],
     )
 
-    # 9. Community versus individual solar
+    # 12. Community versus individual solar
+
     community = compare_community(
         capacity_kw=capacity,
         households=households,
@@ -351,9 +493,7 @@ def calculate_results(inputs, monthly_ghi):
             "individual_capacity_kw"
         ],
         community_subsidy_inr=subsidy,
-        individual_subsidy_inr=inputs[
-            "individual_subsidy_inr"
-        ],
+        individual_subsidy_inr=individual_subsidy,
         annual_maintenance_rate=inputs[
             "annual_maintenance_rate"
         ],
@@ -367,7 +507,36 @@ def calculate_results(inputs, monthly_ghi):
         finance,
     )
 
-    # 10. Record assumptions for transparency
+    # 13. Shading summary
+
+    unshaded_generation = solar[
+        "annual_unshaded_generation_kwh"
+    ]
+
+    shading_loss = solar[
+        "annual_shading_loss_kwh"
+    ]
+
+    shading_loss_pct = (
+        shading_loss / unshaded_generation * 100
+        if unshaded_generation > 0
+        else 0.0
+    )
+
+    shading = {
+        "enabled": monthly_shading is not None,
+        "model": shading_model,
+        "monthly_shading": monthly_shading,
+        "annual_unshaded_generation_kwh":
+            unshaded_generation,
+        "annual_shading_loss_kwh":
+            shading_loss,
+        "annual_shading_loss_pct":
+            shading_loss_pct,
+    }
+
+    # 14. Record assumptions
+
     assumptions = {
         "selected_capacity_kw": capacity,
         "selected_scenario": selected_scenario,
@@ -383,17 +552,40 @@ def calculate_results(inputs, monthly_ghi):
         ],
         "emission_factor": inputs["emission_factor"],
         "community_subsidy_inr": subsidy,
+        "individual_subsidy_inr": individual_subsidy,
         "allocation_strategy": inputs["strategy"],
         "alpha": inputs["alpha"],
 
+        "shading_model": shading_model,
+
+        "self_consumption_fraction":
+            self_consumption_fraction,
+
+        "export_tariff":
+            export_tariff,
+
+        "export_fraction":
+            export_fraction,
+
+        "vnm_credit_utilization":
+            vnm_credit_utilization,
+
         "financial_model": (
-            "Allocation-adjusted household credits"
+            "Allocation-adjusted household credits, "
+            "excluding export revenue."
+        ),
+
+        "financial_scenario_model": (
+            "Separate hypothetical pooled-demand "
+            "comparisons. These are not added to "
+            "FairShare savings."
         ),
 
         "optimization_model": (
-            "Pooled-demand planning estimates; "
-            "subsidies and individual allocation "
-            "constraints are excluded from optimisation."
+            "Pooled-demand planning estimates using "
+            "the selected solar yield. Subsidies and "
+            "individual allocation constraints are "
+            "excluded from optimisation."
         ),
 
         "allocation_model": (
@@ -402,19 +594,22 @@ def calculate_results(inputs, monthly_ghi):
         ),
 
         "impact_model": (
-            "Potential grid emissions avoided, assuming "
-            "generated solar energy displaces grid energy."
+            "Potential operational grid emissions avoided, "
+            "assuming generated solar energy displaces "
+            "grid energy. Not a lifecycle carbon assessment."
         ),
 
         "disclaimer": (
             "Preliminary feasibility estimates only. "
-            "Shared solar credits are simulated. "
-            "Actual eligibility, structural safety and "
-            "utility approval require verification."
+            "Shared solar credits and alternative financial "
+            "scenarios are simulated. Actual eligibility, "
+            "structural safety, tariffs and utility approval "
+            "require verification."
         ),
     }
 
-    # 11. Return dashboard-ready results
+    # 15. Return dashboard-ready results
+
     return {
         "roof": roof,
         "solar": solar,
@@ -424,6 +619,8 @@ def calculate_results(inputs, monthly_ghi):
         "community": community,
         "optimization": optimization,
         "assumptions": assumptions,
+        "shading": shading,
+        "financial_scenarios": financial_scenarios,
     }
 
 
