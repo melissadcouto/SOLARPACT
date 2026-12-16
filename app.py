@@ -628,7 +628,7 @@ def main():
     """Launch the SOLARPACT application."""
 
     try:
-        from ui.dashboard import (
+        from ui.fallback_dashboard import (
             render_inputs,
             render_dashboard,
         )

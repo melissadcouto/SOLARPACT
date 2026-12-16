@@ -1,0 +1,415 @@
+
+"""
+SOLARPACT - Fallback Dashboard
+Team HELIO X
+
+Independent demonstration interface.
+"""
+
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from ui.results_view import render_extended_results
+
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def render_inputs():
+
+    st.sidebar.title("SOLARPACT")
+    st.sidebar.caption("Shared Solar. Shared Opportunity.")
+
+    st.sidebar.header("Rooftop Details")
+
+    total_area = st.sidebar.number_input(
+        "Total rooftop area (m2)",
+        min_value=0.0,
+        value=300.0,
+        step=50.0,
+    )
+
+    usable_fraction = st.sidebar.slider(
+        "Usable rooftop fraction",
+        0.0, 1.0, 0.65, 0.05,
+    )
+
+    area_per_kw = st.sidebar.number_input(
+        "Area required per kWp (m2)",
+        min_value=1.0,
+        value=8.0,
+    )
+
+    st.sidebar.header("Community Details")
+
+    households = pd.read_csv(
+        DATA_DIR / "households.csv"
+    )
+
+    st.title("SOLARPACT")
+    st.caption(
+        "Team HELIO X | Community Solar Decision Support"
+    )
+
+    st.info(
+        "Demonstration mode: manual rooftop inputs "
+        "and synthetic household consumption data."
+    )
+
+    with st.expander("Edit household consumption"):
+
+        households = st.data_editor(
+            households,
+            hide_index=True,
+            num_rows="dynamic",
+            width="stretch",
+            column_config={
+                "household_id": st.column_config.TextColumn(
+                    "Household ID",
+                    required=True,
+                ),
+                "monthly_consumption_kwh":
+                    st.column_config.NumberColumn(
+                        "Monthly consumption (kWh)",
+                        min_value=0.0,
+                        required=True,
+                    ),
+            },
+        )
+
+    st.sidebar.metric(
+        "Participating households",
+        len(households),
+    )
+
+    st.sidebar.metric(
+        "Monthly community demand",
+        f"{households['monthly_consumption_kwh'].sum():,.0f} kWh",
+    )
+
+    st.sidebar.header("Financial Details")
+
+    budget = st.sidebar.number_input(
+        "Installation budget (INR)",
+        min_value=0.0,
+        value=900000.0,
+        step=50000.0,
+    )
+
+    cost_per_kw = st.sidebar.number_input(
+        "Installation cost per kWp (INR)",
+        min_value=1.0,
+        value=60000.0,
+        step=5000.0,
+    )
+
+    tariff = st.sidebar.number_input(
+        "Electricity tariff (INR/kWh)",
+        min_value=0.0,
+        value=8.0,
+        step=0.5,
+    )
+
+    st.sidebar.header("FairShare Allocation")
+
+    strategy = st.sidebar.selectbox(
+        "Allocation strategy",
+        ["smart", "equal", "demand"],
+        format_func=lambda value: {
+            "smart": "Smart FairShare",
+            "equal": "Equal allocation",
+            "demand": "Demand-based allocation",
+        }[value],
+    )
+
+    alpha = st.sidebar.slider(
+        "Demand-based allocation weight",
+        0.0, 1.0, 0.5, 0.05,
+        help="0 = equal allocation; 1 = demand-based.",
+    )
+
+    credit_utilization = st.sidebar.slider(
+        "Credit utilization",
+        0.0, 1.0, 1.0, 0.05,
+    )
+
+    with st.sidebar.expander("Advanced Assumptions"):
+
+        performance_ratio = st.slider(
+            "Performance ratio",
+            0.0, 1.0, 0.75, 0.05,
+        )
+
+        maintenance = st.slider(
+            "Annual maintenance (%)",
+            0.0, 10.0, 1.0, 0.5,
+        ) / 100
+
+        community_subsidy = st.number_input(
+            "Community subsidy (INR)",
+            min_value=0.0,
+            value=0.0,
+        )
+
+        individual_subsidy = st.number_input(
+            "Individual subsidy (INR)",
+            min_value=0.0,
+            value=0.0,
+        )
+
+        st.caption(
+            "Subsidies require verified eligibility."
+        )
+
+        individual_capacity = st.number_input(
+            "Individual system capacity (kWp)",
+            min_value=0.1,
+            value=3.0,
+        )
+
+        target = st.number_input(
+            "Annual generation target (kWh)",
+            min_value=0.0,
+            value=8000.0,
+            step=1000.0,
+        )
+
+        horizon = st.slider(
+            "Planning horizon (years)",
+            1, 25, 10,
+        )
+
+        emission_factor = st.number_input(
+            "Grid emission factor (kg CO2/kWh)",
+            min_value=0.0,
+            value=0.727,
+            format="%.3f",
+        )
+
+        st.caption(
+            "Historical CEA national reference, FY 2023-24."
+        )
+
+    with st.sidebar.expander("Shading Simulation"):
+
+        enable_shading = st.checkbox(
+            "Simulate structural shading",
+            value=False,
+        )
+
+        shading_loss = st.slider(
+            "Assumed shading loss (%)",
+            0, 100, 15,
+        )
+
+        st.caption(
+            "Illustrative uniform monthly loss, "
+            "not measured building-specific shading."
+        )
+
+    with st.sidebar.expander("Financial Scenarios"):
+
+        self_consumption = st.slider(
+            "Self-consumption fraction",
+            0.0, 1.0, 0.60, 0.05,
+        )
+
+        export_tariff = st.number_input(
+            "Assumed export tariff (INR/kWh)",
+            min_value=0.0,
+            value=0.0,
+            step=0.5,
+        )
+
+        export_fraction = st.slider(
+            "Export fraction",
+            0.0, 1.0, 1.0, 0.05,
+        )
+
+        vnm_utilization = st.slider(
+            "Simulated VNM credit utilization",
+            0.0, 1.0, 0.90, 0.05,
+        )
+
+    inputs = {
+        "total_area_m2": total_area,
+        "usable_fraction": usable_fraction,
+        "area_per_kw": area_per_kw,
+        "households": households,
+        "budget_inr": budget,
+        "cost_per_kw": cost_per_kw,
+        "tariff": tariff,
+        "performance_ratio": performance_ratio,
+        "strategy": strategy,
+        "alpha": alpha,
+        "credit_utilization": credit_utilization,
+        "community_subsidy_inr": community_subsidy,
+        "individual_subsidy_inr": individual_subsidy,
+        "individual_capacity_kw": individual_capacity,
+        "annual_maintenance_rate": maintenance,
+        "target_annual_generation_kwh": target,
+        "horizon_years": horizon,
+        "emission_factor": emission_factor,
+        "self_consumption_fraction": self_consumption,
+        "export_tariff": export_tariff,
+        "export_fraction": export_fraction,
+        "vnm_credit_utilization": vnm_utilization,
+    }
+
+    if enable_shading:
+        inputs["monthly_shading"] = pd.DataFrame({
+            "month": list(range(1, 13)),
+            "shading_loss_fraction": [
+                shading_loss / 100
+            ] * 12,
+        })
+
+    return inputs
+
+
+def render_dashboard(results):
+
+    roof = results["roof"]
+    assumptions = results["assumptions"]
+
+    st.header("Community Solar Overview")
+
+    st.success(
+        "Selected installation priority: "
+        + assumptions["selected_scenario"]
+    )
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Total rooftop area",
+        f"{roof['total_area_m2']:,.1f} m2",
+    )
+
+    col2.metric(
+        "Usable rooftop area",
+        f"{roof['usable_area_m2']:,.1f} m2",
+    )
+
+    col3.metric(
+        "Maximum capacity",
+        f"{roof['max_capacity_kw']:,.2f} kWp",
+    )
+
+    col4.metric(
+        "Selected capacity",
+        f"{assumptions['selected_capacity_kw']:,.2f} kWp",
+    )
+
+    st.caption(
+        "Estimated rooftop potential, subject to "
+        "professional structural assessment."
+    )
+
+    render_extended_results(results)
+
+    st.divider()
+    st.header("Structural Shading")
+
+    shading = results["shading"]
+
+    if shading["enabled"]:
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Unshaded generation",
+            f"{shading['annual_unshaded_generation_kwh']:,.0f} kWh",
+        )
+
+        col2.metric(
+            "Annual energy loss",
+            f"{shading['annual_shading_loss_kwh']:,.0f} kWh",
+        )
+
+        col3.metric(
+            "Shading loss",
+            f"{shading['annual_shading_loss_pct']:.1f}%",
+        )
+
+        st.bar_chart(
+            shading["monthly_shading"].set_index("month")[
+                "shading_loss_fraction"
+            ] * 100
+        )
+
+        st.caption(
+            "Shading chart shows monthly energy loss "
+            "as a percentage."
+        )
+
+    else:
+        st.info("Structural shading is not modelled.")
+
+    st.divider()
+    st.header("Alternative Financial Scenarios")
+
+    scenario_rows = []
+
+    scenario_names = {
+        "self_consumption": "Self-consumption",
+        "grid_export": "Grid export",
+        "virtual_net_metering": "Virtual Net Metering",
+    }
+
+    for key, scenario in results[
+        "financial_scenarios"
+    ].items():
+
+        scenario_rows.append({
+            "Scenario": scenario_names.get(key, key),
+            "Annual net savings (INR)": round(
+                scenario["annual_net_savings_inr"], 2
+            ),
+            "Annual export revenue (INR)": round(
+                scenario["annual_export_revenue_inr"], 2
+            ),
+            "Payback (years)": (
+                round(scenario["payback_years"], 2)
+                if scenario["payback_years"] is not None
+                else None
+            ),
+        })
+
+    scenario_table = pd.DataFrame(scenario_rows)
+
+    st.dataframe(
+        scenario_table,
+        hide_index=True,
+        width="stretch",
+    )
+
+    st.bar_chart(
+        scenario_table.set_index("Scenario")[
+            "Annual net savings (INR)"
+        ]
+    )
+
+    st.caption(
+        "Separate hypothetical pooled-demand scenarios. "
+        "These savings are not added to FairShare savings."
+    )
+
+    st.divider()
+
+    with st.expander("Model assumptions and limitations"):
+
+        for key, value in assumptions.items():
+
+            label = key.replace("_", " ").capitalize()
+
+            st.write(f"**{label}:** {value}")
+
+    st.warning(assumptions["disclaimer"])
+
+    st.caption(
+        "SOLARPACT | Team HELIO X | "
+        "Shared Solar. Shared Opportunity."
+    )
