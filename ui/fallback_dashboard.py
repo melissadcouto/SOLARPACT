@@ -389,6 +389,26 @@ def render_dashboard(results):
         "professional structural assessment."
     )
 
+    st.markdown("""
+<style>
+.solar-section-label {font-size:11px;font-weight:700;letter-spacing:2px;color:#28704d;margin-top:12px;}
+[data-testid="stRadio"] div[role="radiogroup"] {flex-wrap:wrap;gap:8px;}
+[data-testid="stRadio"] div[role="radiogroup"] label {border:1px solid #d6dfd5;border-radius:10px;padding:8px 12px;background:#fffef9;transition:background .2s,border-color .2s;}
+[data-testid="stRadio"] div[role="radiogroup"] label:hover {border-color:#28704d;background:#eaf0e8;}
+.solar-story {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 16px;}
+.solar-story article {border:1px solid #d6dfd5;border-radius:14px;background:#fffef9;padding:16px;}
+.solar-story strong {display:block;color:#123b2d;font-size:17px;margin:6px 0;}
+.solar-story span {font-size:13px;color:#476354;}
+.solar-story svg {width:32px;height:32px;stroke:#28704d;fill:none;stroke-width:1.6;}
+@media(max-width:700px){.solar-story{grid-template-columns:1fr;}}
+</style>
+<div class="solar-section-label">THE COMMUNITY ADVANTAGE</div>
+<div class="solar-story">
+<article><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="23" cy="7" r="4"/><path d="M3 14H24L29 26H1Z M9 14L7 26M16 14V26M22 14L25 26M3 20H27"/></svg><strong>Unlock rooftop potential</strong><span>Turn available roof space into a practical clean energy plan.</span></article>
+<article><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="4"/><circle cx="5" cy="14" r="3"/><circle cx="27" cy="14" r="3"/><path d="M9 28V22Q16 14 23 22V28M1 26V23Q5 17 9 23M23 23Q27 17 31 23V26"/></svg><strong>Share the opportunity</strong><span>Allocate modeled energy credits across participating households.</span></article>
+<article><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4V28H29M8 22L15 15L20 19L29 7M22 7H29V14"/></svg><strong>Invest with confidence</strong><span>Compare budget, savings and climate priorities before deciding.</span></article>
+</div>
+""", unsafe_allow_html=True)
     st.subheader("Explore your energy plan")
     sections = {"Solar Analytics":"solar", "Financial Intelligence":"finance", "Smart FairShare":"fairshare", "Shared Solar":"community", "Solar Optimizer":"optimization", "Climate Impact":"impact"}
     section = st.radio("Explore a topic", list(sections), horizontal=True, label_visibility="collapsed", key="analytics_section")
