@@ -25,6 +25,7 @@ def render_inputs():
     st.sidebar.header("Rooftop Details")
 
     mapped_area = None
+    site_geometry = None
     cached_map = DATA_DIR / "christ_buildings.geojson"
     mode = st.sidebar.radio("Rooftop source", ["Manual assessment", "Building map"])
     if mode == "Building map":
@@ -37,6 +38,13 @@ def render_inputs():
                 render_building_map(buildings, cached_map, selected_id=selected)
                 mapped_area = float(buildings.loc[buildings["building_id"] == selected, "footprint_area_m2"].iloc[0])
                 st.caption("Mapped footprint is an estimate of roof plan area, not a structural survey.")
+                if st.checkbox("Estimate building-specific shading", value=False):
+                    from engines.site_shading import load_site_shading
+                    try:
+                        site_geometry, height_source = load_site_shading(cached_map, selected)
+                        st.caption(f"Target height: {site_geometry['target_height_m']:.1f} m — {height_source}. Neighbour heights may also be estimated. Missing buildings, trees and terrain are not modelled.")
+                    except ValueError as exc:
+                        st.warning(f"Site shading unavailable: {exc}")
             except (ValueError, OSError, ImportError) as exc:
                 st.warning(f"Building map unavailable: {exc}. Use manual assessment.")
         else:
@@ -239,7 +247,7 @@ def render_inputs():
         )
 
         st.caption(
-            "Illustrative uniform monthly loss, "
+            "Used only when building-specific shading is not enabled. Illustrative uniform monthly loss, "
             "not measured building-specific shading."
         )
 
@@ -292,7 +300,9 @@ def render_inputs():
         "vnm_credit_utilization": vnm_utilization,
     }
 
-    if enable_shading:
+    if site_geometry is not None:
+        inputs["shading_geometry"] = site_geometry
+    elif enable_shading:
         inputs["monthly_shading"] = pd.DataFrame({
             "month": list(range(1, 13)),
             "shading_loss_fraction": [
