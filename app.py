@@ -5,8 +5,10 @@ import streamlit as st
 
 from engines.roof import assess_roof
 from engines.geometry import load_building_geojson
+
 from ui.dashboard import render_inputs, render_dashboard
 from ui.map_view import render_building_map
+from ui.results_view import render_extended_results
 
 
 st.set_page_config(
@@ -30,6 +32,8 @@ def main():
 
     try:
 
+        # Locate building dataset
+
         real_path = DATA_DIR / "buildings.geojson"
         test_path = DATA_DIR / "test_buildings.geojson"
 
@@ -48,6 +52,8 @@ def main():
                 str(geojson_path)
             )
 
+        # Determine rooftop area
+
         total_area = inputs["total_area_m2"]
 
         if buildings is not None and not buildings.empty:
@@ -63,18 +69,26 @@ def main():
                     buildings["footprint_area_m2"].sum()
                 )
 
+        # Rooftop assessment
+
         roof_results = assess_roof(
             total_area_m2=total_area,
             usable_fraction=inputs["usable_fraction"],
             area_per_kw=inputs["area_per_kw"]
         )
 
+        # Prepare results dictionary
+
         results = {
             "roof": roof_results,
             "assumptions": {
-                "emission_factor": inputs["emission_factor"]
+                "emission_factor": inputs["emission_factor"],
+                "usable_fraction": inputs["usable_fraction"],
+                "area_per_kw": inputs["area_per_kw"]
             }
         }
+
+        # Dataset status
 
         if geojson_path == test_path:
 
@@ -82,10 +96,25 @@ def main():
                 "Demo mode: using sample building data."
             )
 
+        elif geojson_path == real_path:
+
+            st.success(
+                "Building footprint dataset loaded."
+            )
+
+        else:
+
+            st.info(
+                "Manual rooftop assessment mode."
+            )
+
+        # Rooftop dashboard
+
         render_dashboard(results)
 
-        st.divider()
+        # Building footprint analysis
 
+        st.divider()
         st.header("Building Footprint Analysis")
 
         if buildings is not None and not buildings.empty:
@@ -112,14 +141,33 @@ def main():
                 geojson_path
             )
 
+            st.caption(
+                "Building footprint area is used as a "
+                "preliminary rooftop area estimate."
+            )
+
         else:
 
             st.info(
-                "Building dataset is not available. "
+                "Building dataset unavailable. "
                 "Manual rooftop assessment remains available."
             )
 
+        # Additional results dashboard
+
+        render_extended_results(results)
+
+        # Model assumptions
+
+        st.divider()
+
         with st.expander("Model Assumptions"):
+
+            st.write(
+                "Total rooftop area:",
+                total_area,
+                "m²"
+            )
 
             st.write(
                 "Usable rooftop fraction:",
@@ -129,13 +177,23 @@ def main():
             st.write(
                 "Area required per kW:",
                 inputs["area_per_kw"],
-                "m²"
+                "m²/kW"
             )
 
             st.write(
-                "Grid emission factor:",
+                "CEA national grid emission factor, FY 2023–24:",
                 inputs["emission_factor"],
                 "kg CO₂/kWh"
+            )
+
+            st.caption(
+                "Emission estimates assume displacement "
+                "of grid electricity."
+            )
+
+            st.caption(
+                "Rooftop feasibility estimates do not replace "
+                "professional structural assessments."
             )
 
         st.divider()
