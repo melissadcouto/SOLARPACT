@@ -2,11 +2,12 @@
 import streamlit as st
 import plotly.express as px
 import pandas as pd
+import calendar
 
 def show_chart(fig):
     fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=12,r=12,t=55,b=12), font=dict(color="#244536"), title_font_size=17)
     fig.update_yaxes(gridcolor="#dce5dc")
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
 
 
@@ -56,12 +57,14 @@ def render_solar(solar):
         )
     )
 
-    monthly = solar["monthly_generation"]
+    monthly = solar["monthly_generation"].copy()
+    monthly["Month"] = monthly["month"].map(lambda m: calendar.month_abbr[int(m)])
 
     fig = px.bar(
         monthly,
-        x="month",
+        x="Month",
         y="generation_kwh",
+        labels={"generation_kwh": "Solar generation (kWh)"},
         title="Monthly Solar Generation",
         color_discrete_sequence=["#EAB308"]
     )
