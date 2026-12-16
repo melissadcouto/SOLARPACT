@@ -19,6 +19,28 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 def render_inputs():
 
+    st.markdown("""
+<style>
+.block-container {padding-top:2.5rem; max-width:1500px;}
+.solar-hero {background:linear-gradient(115deg,#123b2d,#245a40);color:white;
+ padding:24px 30px;border-radius:18px;margin-bottom:12px;}
+.solar-hero h1 {color:white;font-size:clamp(30px,4vw,46px);padding:0;margin:4px 0;}
+.solar-hero p {color:#e5eee5;margin:4px 0;}
+.solar-kicker {color:#f5c86b;font-size:11px;letter-spacing:2px;font-weight:700;}
+[data-testid="stMetric"] {background:#fffef9;border:1px solid #d6dfd5;border-radius:14px;padding:14px;min-height:100px;}
+[data-testid="stMetricValue"] {font-size:clamp(20px,2.1vw,32px);}
+[data-testid="stSidebar"] h2 {font-size:1.05rem;}
+[data-testid="stTabs"] button {font-weight:600;}
+</style>
+<section class="solar-hero">
+<div class="solar-kicker">HELIO X / COMMUNITY ENERGY INTELLIGENCE</div>
+<h1>SOLARPACT</h1>
+<p>Shared solar. Shared opportunity. Plan clean energy that works for everyone.</p>
+</section>
+""", unsafe_allow_html=True)
+    st.caption("01  Assess your rooftop  ·  02  Set your community budget  ·  03  Explore your energy plan")
+
+
     st.sidebar.title("SOLARPACT")
     st.sidebar.caption("Shared Solar. Shared Opportunity.")
 
@@ -78,27 +100,8 @@ def render_inputs():
         DATA_DIR / "households.csv"
     )
 
-    st.markdown("""
-<style>
-.solar-hero {background: linear-gradient(115deg,#123b2d,#245a40); color:#fff;
- padding:clamp(20px,4vw,42px); border-radius:20px; margin-bottom:20px;}
-.solar-hero h1 {color:#fff; font-size:clamp(32px,5vw,52px); margin:8px 0;}
-.solar-hero p {color:#e5eee5; max-width:700px; margin:8px 0;}
-.solar-kicker {color:#f5c86b; font-size:12px; letter-spacing:2px; font-weight:700;}
-[data-testid="stMetric"] {border:1px solid #b9c9be; border-radius:14px; padding:14px;}
-</style>
-<section class="solar-hero">
-<div class="solar-kicker">HELIO X · COMMUNITY ENERGY INTELLIGENCE</div>
-<h1>SOLARPACT</h1>
-<p>Powered by community. Driven by sunlight.</p>
-<p>Explore rooftop potential, plan affordable shared solar and distribute energy fairly.</p>
-</section>
-""", unsafe_allow_html=True)
-
-    st.info(
-        "Demonstration mode: manual rooftop inputs "
-        "and synthetic household consumption data."
-    )
+    st.caption("Data: verified OpenStreetMap footprints" if mapped_area is not None else "Data: manually entered rooftop area")
+    st.caption("Household demand uses editable synthetic demonstration data.")
 
     with st.expander("Edit household consumption"):
 
@@ -320,10 +323,7 @@ def render_dashboard(results):
 
     st.header("Community Solar Overview")
 
-    st.success(
-        "Selected installation priority: "
-        + assumptions["selected_scenario"]
-    )
+    st.caption("Recommended plan · " + assumptions["selected_scenario"])
 
     col1, col2, col3, col4 = st.columns(4)
 
@@ -358,7 +358,8 @@ def render_dashboard(results):
     b.metric("Annual net savings", format_value(results["finance"]["annual_net_savings_inr"], " INR"))
     c.metric("Annual CO₂ avoided", format_value(results["impact"]["annual_co2_avoided_tonnes"], " tonnes"))
 
-    tabs = st.tabs(["Solar generation", "Financial feasibility", "FairShare", "Shared solar", "Optimizer", "Climate impact"])
+    st.subheader("Explore your energy plan")
+    tabs = st.tabs(["Solar Analytics", "Financial Intelligence", "Smart FairShare", "Shared Solar", "Solar Optimizer", "Climate Impact"])
     for tab, key in zip(tabs, ["solar", "finance", "fairshare", "community", "optimization", "impact"]):
         with tab:
             render_extended_results({key: results[key]})
@@ -452,6 +453,12 @@ def render_dashboard(results):
 
     st.divider()
 
+    st.header("Methodology & data confidence")
+    st.markdown("**Roof geometry:** OpenStreetMap building footprints or manual inputs.  "
+                "**Solar resource:** cached NASA POWER monthly irradiance for Bengaluru.  "
+                "**Demand:** editable demonstration household data.  "
+                "**Finance:** user-entered tariff and costs; subsidies and virtual net metering are conditional scenarios.")
+    st.caption("This is a planning tool, not a structural survey, engineering certification or utility approval.")
     with st.expander("Model assumptions and limitations"):
 
         for key, value in assumptions.items():
