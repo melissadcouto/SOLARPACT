@@ -3,7 +3,7 @@ import json
 import math
 from pyproj import Transformer
 from shapely.geometry import shape
-from shapely.ops import transform
+from shapely import transform
 
 def estimate_height(properties):
     for key, multiplier, source in (("height", 1, "OSM height tag"),
@@ -28,7 +28,7 @@ def load_site_shading(path, selected_id):
             continue
         height, source = estimate_height(props)
         records.append((props.get("building_id", f"building_{i+1}"), geom,
-                        transform(project, geom), height, source))
+                        transform(geom, project, interleaved=False), height, source))
     target = next((r for r in records if r[0] == selected_id), None)
     if target is None:
         raise ValueError("Selected rooftop not found")
