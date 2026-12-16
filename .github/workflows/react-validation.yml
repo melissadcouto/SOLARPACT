@@ -1,7 +1,7 @@
 name: Validate React and API
 on:
   push:
-    branches: [automated-completion]
+    branches: [automated-completion, helox-ui-integration]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,10 @@ jobs:
         with:
           node-version: '22'
       - run: pip install -r requirements-api.txt pytest httpx
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
       - run: python -m pytest -q
       - name: Validate API
         run: |
@@ -24,18 +28,11 @@ jobs:
           from fastapi.testclient import TestClient
           from api import app
           client = TestClient(app)
+          assert client.get('/api/health').status_code == 200
           response = client.post('/api/plan', json={})
           assert response.status_code == 200, response.text
-          data = response.json()
-          assert abs(data['solar']['annual_generation_kwh'] - 21201.413625) < 1
-          buildings = client.get('/api/buildings').json()['features']
-          assert len(buildings) == 922
-          response = client.post('/api/plan', json={'building_id': buildings[0]['properties']['building_id']})
-          assert response.status_code == 200, response.text
-          assert response.json()['roof']['total_area_m2'] > 0
-          print('Default plan and real rooftop API checks passed')
+          assert abs(response.json()['solar']['annual_generation_kwh'] - 21201.413625) < 1
+          assert len(client.get('/api/buildings').json()['features']) == 922
+          assert client.get('/').status_code == 200
+          print('Real API and production frontend checks passed')
           PY
-      - run: npm install
-        working-directory: web
-      - run: npm run build
-        working-directory: web

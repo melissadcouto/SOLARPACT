@@ -3,6 +3,8 @@ import json
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from typing import Literal
 from pydantic import BaseModel, Field
 from app import calculate_results, load_solar_data
 
@@ -17,10 +19,14 @@ class Plan(BaseModel):
     cost_per_kw: float = Field(60000, gt=0)
     usable_fraction: float = Field(.65, ge=0, le=1)
     alpha: float = Field(.5, ge=0, le=1)
-    strategy: str = "smart"
-    priority: str = "Savings First"
+    strategy: Literal["equal", "demand", "smart"] = "smart"
+    priority: Literal["Budget First", "Savings First", "Climate First"] = "Savings First"
     building_id: str | None = None
     shading: bool = False
+    emission_factor: float = Field(.727, ge=0, le=3)
+    export_tariff: float = Field(0, ge=0, le=50)
+    target_annual_generation_kwh: float = Field(8000, ge=0)
+    horizon_years: int = Field(10, ge=1, le=30)
 
 def serial(value):
     if isinstance(value, pd.DataFrame):
@@ -33,6 +39,10 @@ def serial(value):
         return value.item()
     return value
 
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "project": "SOLARPACT", "engine": "Python", "frontend": (ROOT / "web/dist/index.html").exists()}
+
 @app.get("/api/buildings")
 def buildings():
     return json.loads((ROOT / "data/christ_buildings.geojson").read_text(encoding="utf-8"))
@@ -40,7 +50,7 @@ def buildings():
 @app.post("/api/plan")
 def plan(request: Plan):
     inputs = request.model_dump()
-    inputs.update(households=pd.read_csv(ROOT / "data/households.csv"), area_per_kw=8, performance_ratio=.75, credit_utilization=1, community_subsidy_inr=0, individual_subsidy_inr=0, individual_capacity_kw=3, annual_maintenance_rate=.01, target_annual_generation_kwh=8000, horizon_years=10, emission_factor=.727)
+    inputs.update(households=pd.read_csv(ROOT / "data/households.csv"), area_per_kw=8, performance_ratio=.75, credit_utilization=1, community_subsidy_inr=0, individual_subsidy_inr=0, individual_capacity_kw=3, annual_maintenance_rate=.01)
     try:
         if request.building_id:
             from engines.geometry import load_building_geojson
@@ -56,3 +66,9 @@ def plan(request: Plan):
         return serial(calculate_results(inputs, load_solar_data(), selected_priority=request.priority))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+# Serve the production React demo on the same origin as the Python API.
+# This is registered after the API routes; the existing Vite development flow still works.
+WEB_DIST = ROOT / "web" / "dist"
+if (WEB_DIST / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="solarpact-web")

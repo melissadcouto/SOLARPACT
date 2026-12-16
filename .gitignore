@@ -1,4 +1,3 @@
-
 # Python virtual environments
 .venv/
 venv/
@@ -26,4 +25,7 @@ Thumbs.db
 # Temporary files
 *.log
 *.tmp
-S
+
+# React frontend and built demo
+web/node_modules/
+web/dist/
