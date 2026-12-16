@@ -17,6 +17,12 @@ from ui.results_view import render_extended_results, format_value
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
+@st.cache_data(show_spinner=False)
+def cached_buildings(path):
+    from engines.geometry import load_building_geojson
+    return load_building_geojson(path)
+
+
 def render_inputs():
 
     st.markdown("""
@@ -44,7 +50,7 @@ def render_inputs():
     st.sidebar.title("SOLARPACT")
     st.sidebar.caption("Shared Solar. Shared Opportunity.")
 
-    st.sidebar.header("Rooftop Details")
+    st.sidebar.header("01 · Rooftop")
 
     mapped_area = None
     site_geometry = None
@@ -55,8 +61,9 @@ def render_inputs():
             try:
                 from engines.geometry import load_building_geojson
                 from ui.map_view import render_building_map
-                buildings = load_building_geojson(cached_map)
-                selected = st.selectbox("Select rooftop", buildings["building_id"].tolist())
+                buildings = cached_buildings(str(cached_map))
+                areas = buildings.set_index("building_id")["footprint_area_m2"].to_dict()
+                selected = st.selectbox("Select rooftop", buildings["building_id"].tolist(), format_func=lambda bid: f"{bid} · {areas[bid]:,.0f} m²")
                 render_building_map(buildings, cached_map, selected_id=selected)
                 mapped_area = float(buildings.loc[buildings["building_id"] == selected, "footprint_area_m2"].iloc[0])
                 st.caption("Mapped footprint is an estimate of roof plan area, not a structural survey.")
@@ -94,7 +101,7 @@ def render_inputs():
         value=8.0,
     )
 
-    st.sidebar.header("Community Details")
+    st.sidebar.header("02 · Community")
 
     households = pd.read_csv(
         DATA_DIR / "households.csv"
@@ -134,7 +141,7 @@ def render_inputs():
         f"{households['monthly_consumption_kwh'].sum():,.0f} kWh",
     )
 
-    st.sidebar.header("Financial Details")
+    st.sidebar.header("03 · Budget & electricity")
 
     budget = st.sidebar.number_input(
         "Installation budget (INR)",
@@ -157,7 +164,7 @@ def render_inputs():
         step=0.5,
     )
 
-    st.sidebar.header("FairShare Allocation")
+    st.sidebar.header("04 · Energy sharing")
 
     strategy = st.sidebar.selectbox(
         "Allocation strategy",
@@ -359,10 +366,9 @@ def render_dashboard(results):
     c.metric("Annual CO₂ avoided", format_value(results["impact"]["annual_co2_avoided_tonnes"], " tonnes"))
 
     st.subheader("Explore your energy plan")
-    tabs = st.tabs(["Solar Analytics", "Financial Intelligence", "Smart FairShare", "Shared Solar", "Solar Optimizer", "Climate Impact"])
-    for tab, key in zip(tabs, ["solar", "finance", "fairshare", "community", "optimization", "impact"]):
-        with tab:
-            render_extended_results({key: results[key]})
+    sections = {"Solar Analytics":"solar", "Financial Intelligence":"finance", "Smart FairShare":"fairshare", "Shared Solar":"community", "Solar Optimizer":"optimization", "Climate Impact":"impact"}
+    section = st.radio("Explore a topic", list(sections), horizontal=True, label_visibility="collapsed", key="analytics_section")
+    render_extended_results({sections[section]: results[sections[section]]})
 
     st.divider()
     st.header("Structural Shading")
