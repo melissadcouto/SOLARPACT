@@ -27,7 +27,11 @@ def render_inputs():
 
     st.markdown("""
 <style>
-.block-container {padding-top:2.5rem; max-width:1500px;}
+.block-container {padding-top:4.5rem; max-width:1500px;}
+[data-testid="stVerticalBlock"] {gap:0.8rem;}
+.solar-hero {position:relative;overflow:hidden;}
+.solar-hero::after {content:"";position:absolute;right:-35px;top:-85px;width:280px;height:280px;border:1px solid #ffffff35;border-radius:50%;box-shadow:0 0 0 28px #ffffff0c,0 0 0 56px #ffffff0a;pointer-events:none;}
+.solar-hero h1,.solar-hero p,.solar-kicker {position:relative;z-index:1;}
 .solar-hero {background:linear-gradient(115deg,#123b2d,#245a40);color:white;
  padding:24px 30px;border-radius:18px;margin-bottom:12px;}
 .solar-hero h1 {color:white;font-size:clamp(30px,4vw,46px);padding:0;margin:4px 0;}
@@ -44,7 +48,7 @@ def render_inputs():
 <p>Shared solar. Shared opportunity. Plan clean energy that works for everyone.</p>
 </section>
 """, unsafe_allow_html=True)
-    st.caption("01  Assess your rooftop  ·  02  Set your community budget  ·  03  Explore your energy plan")
+
 
 
     st.sidebar.title("SOLARPACT")
@@ -107,8 +111,7 @@ def render_inputs():
         DATA_DIR / "households.csv"
     )
 
-    st.caption("Data: verified OpenStreetMap footprints" if mapped_area is not None else "Data: manually entered rooftop area")
-    st.caption("Household demand uses editable synthetic demonstration data.")
+    st.caption(("OpenStreetMap footprint estimate" if mapped_area is not None else "Manual rooftop estimate") + " · Editable demonstration household demand")
 
     with st.expander("Edit household consumption"):
 
@@ -332,6 +335,13 @@ def render_dashboard(results):
 
     st.caption("Recommended plan · " + assumptions["selected_scenario"])
 
+    st.subheader("Your community at a glance")
+    a, b, c = st.columns(3)
+    a.metric("Annual clean energy", format_value(results["solar"]["annual_generation_kwh"], " kWh"))
+    b.metric("Annual net savings", format_value(results["finance"]["annual_net_savings_inr"], " INR"))
+    c.metric("Annual CO₂ avoided", format_value(results["impact"]["annual_co2_avoided_tonnes"], " tonnes"))
+
+    st.subheader("Rooftop capacity")
     col1, col2, col3, col4 = st.columns(4)
 
     col1.metric(
@@ -358,12 +368,6 @@ def render_dashboard(results):
         "Estimated rooftop potential, subject to "
         "professional structural assessment."
     )
-
-    st.subheader("Your community at a glance")
-    a, b, c = st.columns(3)
-    a.metric("Annual clean energy", format_value(results["solar"]["annual_generation_kwh"], " kWh"))
-    b.metric("Annual net savings", format_value(results["finance"]["annual_net_savings_inr"], " INR"))
-    c.metric("Annual CO₂ avoided", format_value(results["impact"]["annual_co2_avoided_tonnes"], " tonnes"))
 
     st.subheader("Explore your energy plan")
     sections = {"Solar Analytics":"solar", "Financial Intelligence":"finance", "Smart FairShare":"fairshare", "Shared Solar":"community", "Solar Optimizer":"optimization", "Climate Impact":"impact"}
