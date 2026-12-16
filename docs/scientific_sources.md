@@ -748,3 +748,142 @@ subject to end-to-end verification.
 
 
 
+
+## 16. Scientific Reference Verification Update
+
+Review date: 2026-12-17
+
+### NASA POWER Dataset Reproducibility
+
+Original dataset download:
+
+https://power.larc.nasa.gov/api/temporal/daily/point?parameters=ALLSKY_SFC_SW_DWN,T2M,WS10M&community=RE&longitude=77.5946&latitude=12.9716&start=20250101&end=20251231&format=CSV
+
+The original raw dataset and processing script
+are retained in the repository.
+
+The dataset represents historical gridded estimates,
+not direct rooftop instrument measurements.
+
+### Central Electricity Authority Emission Factor
+
+Source: CEA Annual Report 2025-26.
+
+https://www.cea.nic.in/api/dashboardReports/view-pdf/en/26d6859e-8a21-4d90-a537-0f37d7919a89#page=31
+
+Confirmed historical national grid emission factors:
+
+- FY 2023-24: 0.727 kg CO2/kWh.
+- FY 2024-25: 0.710 kg CO2/kWh.
+
+The existing demonstration retains 0.727 for
+consistency with earlier validation results.
+
+The emission factor remains configurable.
+
+Neither value represents a site-specific or
+hourly marginal emission factor.
+
+### PM Surya Ghar Subsidy Verification
+
+Official government announcement:
+
+https://www.pib.gov.in/PressReleasePage.aspx?PRID=2010133&lang=2&reg=48
+
+Official MNRE guidelines:
+
+https://mnre.gov.in/static/uploads/2025/07/fa89c9df8a171d9bfb30e3c7124fd12e.pdf
+
+The published central subsidy structure has been
+confirmed against government references.
+
+Group housing common-facility assistance must
+not automatically be applied to shared household
+electricity allocation or VNM arrangements.
+
+The eligible common-facility connection is
+restricted to common-facility electricity supply
+under the reviewed guidelines.
+
+Project-specific eligibility and subsequent
+amendments require confirmation.
+
+Default subsidy remains zero.
+
+### Karnataka Electricity Regulations
+
+Official BESCOM distributed solar portal:
+
+https://srtpv.bescom.org/
+
+The portal lists:
+
+- KERC tariff order dated 25 August 2026.
+- Common SOP for VNM and GNM.
+- KERC distributed solar regulations, 2026.
+
+The export tariff figures in Section 14 are
+corroborated by an available order transcription.
+
+Complete primary tariff order review and
+project-specific applicability remain pending.
+
+The residential retail tariff schedule also
+requires primary-source confirmation.
+
+SOLARPACT continues to use configurable,
+illustrative retail and export tariffs.
+
+### Installation Cost Reference
+
+The original PM Surya Ghar operational guidelines
+provide historical benchmark installation costs.
+
+Reference:
+
+https://www.meecl.nic.in/wp-content/uploads/2024/08/Annexure-C-Operational-Guidelines-for-the-Implementation-of-PM-Surya-Ghar-Muft-Bijli-Yojana.pdf#page=6
+
+These historical benchmarks are not current
+vendor quotations.
+
+The SOLARPACT demonstration assumption of
+INR 55000/kWp remains illustrative.
+
+### Final Scientific Backend Verification
+
+Branch: solar-analytics
+
+Test command:
+
+    python -m pytest -q
+
+Observed result:
+
+    85 passed in 3.54s
+
+Dependency check:
+
+    python -m pip check
+
+Observed result:
+
+    No broken requirements found.
+
+The remote branch contains both advanced
+analytics engines, their automated tests
+and integration documentation.
+
+No unpushed local commits were reported.
+
+### Remaining Validation Requirements
+
+- Redesigned frontend integration.
+- Final combined application testing.
+- Python 3.12 compatibility confirmation.
+- Physical building height verification.
+- Project-specific tariff and subsidy eligibility.
+- Utility approval for shared solar arrangements.
+
+Automated tests establish software correctness
+against tested expectations, not certified
+engineering or regulatory accuracy.
