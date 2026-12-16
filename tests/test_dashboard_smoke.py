@@ -10,3 +10,25 @@ def test_default_dashboard():
     assert "Selected capacity" in labels
     assert "Annual clean energy" in labels
     assert "Annual net savings" in labels
+
+
+def test_cached_building_map():
+    from engines.geometry import load_building_geojson
+    from engines.site_shading import load_site_shading
+    root = Path(__file__).resolve().parents[1]
+    cache = root / "data" / "christ_buildings.geojson"
+    buildings = load_building_geojson(cache)
+    assert len(buildings) == 922
+    selected = buildings.iloc[0]
+    assert selected["footprint_area_m2"] > 0
+    geometry, source = load_site_shading(cache, selected["building_id"])
+    assert geometry["target_polygon"].area > 0
+    assert source
+    app = AppTest.from_file(str(root / "app.py"), default_timeout=90)
+    app.run()
+    mode = next(widget for widget in app.radio if widget.label == "Rooftop source")
+    mode.set_value("Building map")
+    app.run()
+    assert not app.exception
+    assert not app.error
+    assert any(metric.label == "Mapped footprint" for metric in app.metric)
