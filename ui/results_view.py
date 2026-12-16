@@ -8,6 +8,14 @@ def format_value(value, suffix=""):
     if value is None:
         return "N/A"
 
+    if suffix.strip() == "INR":
+        whole, fraction = f"{abs(value):.2f}".split(".")
+        tail, head = whole[-3:], whole[:-3]
+        while head:
+            tail = head[-2:] + "," + tail
+            head = head[:-2]
+        return ("-" if value < 0 else "") + "₹" + tail + "." + fraction
+
     return f"{value:,.2f}{suffix}"
 
 
@@ -195,6 +203,8 @@ def render_community(community):
                 st.info("Comparison unavailable.")
                 continue
 
+            st.metric("Capacity per household", format_value(data["capacity_per_household_kw"], " kWp"))
+            st.metric("Cost per equivalent kWp", format_value(data["cost_per_equivalent_kw_inr"], " INR"))
             st.metric(
                 "Investment per Household",
                 format_value(
@@ -219,6 +229,7 @@ def render_community(community):
                 )
             )
 
+    st.caption("Upfront costs may reflect different capacities per household; compare cost per equivalent kWp for a capacity-normalized view.")
     st.metric(
         "Upfront Investment Reduction",
         format_value(
@@ -249,7 +260,12 @@ def render_optimization(optimization):
             if candidate is None:
                 st.info("No feasible option.")
             else:
-                st.write(candidate)
+                st.metric("System capacity", format_value(candidate["capacity_kw"], " kWp"))
+                st.metric("Upfront investment", format_value(candidate["investment_inr"], " INR"))
+                st.metric("Annual generation", format_value(candidate["annual_generation_kwh"], " kWh"))
+                st.metric("Annual net savings", format_value(candidate["annual_net_savings_inr"], " INR"))
+                st.metric("Horizon net benefit", format_value(candidate["horizon_net_benefit_inr"], " INR"))
+                st.metric("Simple payback", format_value(candidate["payback_years"], " years"))
 
     candidates = optimization.get("candidates")
 
