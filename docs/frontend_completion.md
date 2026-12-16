@@ -14,7 +14,7 @@ Optional structural shading uses projected UTM geometry, representative monthly 
 Footprint area is not a structural survey. Tariffs, costs, credit utilization and subsidies are editable assumptions. Virtual net metering is hypothetical, not guaranteed eligibility. Shared and individual systems may differ in capacity per household. Avoided CO2 assumes grid displacement. See scientific_sources.md for methodology.
 
 ## Validation
-GitHub Actions run 49875197835 verified 134 passing tests and 10 nonblocking deprecation warnings on commit ab4110485470db0ac22cf10ebc2cec81e6c340b1. Run 49875699953 subsequently verified 135 passing tests, including manual dashboard startup, and retrieved 922 real OSM footprints. Map-mode validation on the committed cache is pending. Real OSM retrieval and browser appearance are not certified by that earlier run.
+GitHub Actions run 49875197835 verified 134 passing tests and 10 nonblocking deprecation warnings on commit ab4110485470db0ac22cf10ebc2cec81e6c340b1. Run 49875699953 subsequently verified 135 passing tests, including manual dashboard startup, and retrieved 922 real OSM footprints. Run 49877212760 verified 136 passing tests including map-mode startup on the committed cache. It reported 2776 deprecation warnings; projection calls were subsequently modernized, pending revalidation. Real OSM retrieval and browser appearance are not certified by that earlier run.
 
 ## Integration
 All enhancements are on automated-completion, based on integration. Review and test before merging. Main and member branches are not changed by this work.
