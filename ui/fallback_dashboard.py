@@ -42,9 +42,9 @@ def render_inputs():
 [data-testid="stSidebar"] h2 {font-size:1.05rem;}
 [data-testid="stTabs"] button {font-weight:600;}
  
-.solar-hero {min-height:230px;display:flex;flex-direction:column;justify-content:center;padding:32px;isolation:isolate;}
+.solar-hero {background:linear-gradient(90deg,#123b2d 0%,#123b2df5 35%,#123b2d55 100%),url("https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1600&q=85") center right/cover no-repeat,#123b2d;min-height:280px;display:flex;flex-direction:column;justify-content:center;padding:32px;isolation:isolate;}
 .solar-hero::after {display:none;}
-.solar-art {position:absolute;right:0;top:0;width:48%;height:100%;z-index:0;opacity:.95;pointer-events:none;}
+.solar-art {display:none;position:absolute;right:0;top:0;width:48%;height:100%;z-index:0;opacity:.95;pointer-events:none;}
 .solar-hero p {max-width:55%;}
 .solar-hero h1 {letter-spacing:-2px;}
 .solar-kicker {margin-bottom:12px;}
@@ -66,6 +66,7 @@ def render_inputs():
 <div class="solar-kicker">HELIO X / COMMUNITY ENERGY INTELLIGENCE</div>
 <h1>SOLARPACT</h1>
 <p>Shared solar. Shared opportunity. Plan clean energy that works for everyone.</p>
+<p style="font-size:12px;color:#f5c86b;margin-top:18px">ROOFTOP INTELLIGENCE &nbsp; / &nbsp; FAIR ENERGY ACCESS</p>
 </section>
 """, unsafe_allow_html=True)
 
