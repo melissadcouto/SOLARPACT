@@ -168,9 +168,19 @@ def render_fairshare(fairshare):
 
     st.caption("Smart FairShare blends equal access with demand-based allocation. Allocated energy is not necessarily fully usable.")
     a, b, c = st.columns(3)
-    a.metric("Households served", len(fairshare))
+    a.metric("Households served", int((fairshare["utilized_kwh"] > 0).sum()))
     b.metric("Monthly energy utilized", format_value(fairshare["utilized_kwh"].sum(), " kWh"))
     c.metric("Monthly household bill savings", format_value(fairshare["monthly_savings_inr"].sum(), " INR"))
+    allocated = fairshare["allocated_kwh"].sum()
+    utilized = fairshare["utilized_kwh"].sum()
+    demand = fairshare["monthly_consumption_kwh"].sum()
+    a, b = st.columns(2)
+    a.metric("Allocation utilization", format_value(100 * utilized / allocated if allocated else 0, "%"))
+    b.metric("Community demand covered", format_value(100 * utilized / demand if demand else 0, "%"))
+    st.caption("Bill savings exclude system maintenance. Equal access and demand weighting are adjustable in the sidebar.")
+    coverage = px.bar(fairshare, x="household_id", y="demand_coverage_pct", title="Electricity demand covered by solar", labels={"household_id":"Household","demand_coverage_pct":"Demand covered (%)"}, color_discrete_sequence=["#28704D"])
+    coverage.update_yaxes(range=[0,100])
+    show_chart(coverage)
     with st.expander("Household allocation details"):
         st.dataframe(fairshare, hide_index=True, width="stretch")
 
@@ -281,11 +291,20 @@ def render_optimization(optimization):
                 st.info("No feasible option.")
             else:
                 st.metric("System capacity", format_value(candidate["capacity_kw"], " kWp"))
-                st.metric("Upfront investment", format_value(candidate["investment_inr"], " INR"))
-                st.metric("Annual generation", format_value(candidate["annual_generation_kwh"], " kWh"))
-                st.metric("Annual net savings", format_value(candidate["annual_net_savings_inr"], " INR"))
-                st.metric("Horizon net benefit", format_value(candidate["horizon_net_benefit_inr"], " INR"))
-                st.metric("Simple payback", format_value(candidate["payback_years"], " years"))
+                for label, field, unit in [
+                    ("Upfront investment", "investment_inr", " INR"),
+                    ("Annual generation", "annual_generation_kwh", " kWh"),
+                    ("Annual net savings", "annual_net_savings_inr", " INR"),
+                    ("Horizon net benefit", "horizon_net_benefit_inr", " INR"),
+                    ("Simple payback", "payback_years", " years"),
+                ]:
+                    st.markdown(f"**{label}**  \\n{format_value(candidate[field], unit)}")
+
+    savings = optimization.get("savings_first")
+    climate = optimization.get("climate_first")
+    if savings is not None and climate is not None and savings["capacity_kw"] == climate["capacity_kw"]:
+        st.info("Savings First and Climate First coincide: the maximum feasible capacity also maximizes modeled net benefit under these assumptions.")
+    st.caption("Optimizer comparisons use pooled demand before household allocation constraints and exclude subsidies.")
 
     candidates = optimization.get("candidates")
 
