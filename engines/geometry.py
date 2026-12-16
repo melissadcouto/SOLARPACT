@@ -5,7 +5,7 @@ import math
 import pandas as pd
 from pyproj import Transformer
 from shapely.geometry import shape
-from shapely.ops import transform
+from shapely import transform
 from shapely.validation import explain_validity
 
 
@@ -62,10 +62,7 @@ def load_building_geojson(file_path):
                 f"Building {building_id} must have polygon geometry."
             )
 
-        projected_geometry = transform(
-            transformer.transform,
-            geometry
-        )
+        projected_geometry = transform(geometry, transformer.transform, interleaved=False)
 
         area = projected_geometry.area
 

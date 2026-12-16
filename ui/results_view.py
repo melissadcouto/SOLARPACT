@@ -1,12 +1,28 @@
 
 import streamlit as st
 import plotly.express as px
+import pandas as pd
+import calendar
+
+def show_chart(fig):
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=12,r=12,t=55,b=12), font=dict(color="#244536"), title_font_size=17)
+    fig.update_yaxes(gridcolor="#dce5dc")
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
 
 
 def format_value(value, suffix=""):
 
     if value is None:
         return "N/A"
+
+    if suffix.strip() == "INR":
+        whole, fraction = f"{abs(value):.2f}".split(".")
+        tail, head = whole[-3:], whole[:-3]
+        while head:
+            tail = head[-2:] + "," + tail
+            head = head[:-2]
+        return ("-" if value < 0 else "") + "₹" + tail + "." + fraction
 
     return f"{value:,.2f}{suffix}"
 
@@ -41,17 +57,19 @@ def render_solar(solar):
         )
     )
 
-    monthly = solar["monthly_generation"]
+    monthly = solar["monthly_generation"].copy()
+    monthly["Month"] = monthly["month"].map(lambda m: calendar.month_abbr[int(m)])
 
     fig = px.bar(
         monthly,
-        x="month",
+        x="Month",
         y="generation_kwh",
+        labels={"generation_kwh": "Solar generation (kWh)"},
         title="Monthly Solar Generation",
         color_discrete_sequence=["#EAB308"]
     )
 
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
 
 def render_finance(finance):
@@ -101,6 +119,11 @@ def render_finance(finance):
         )
     )
 
+    cash = pd.DataFrame({"Year": list(range(11)), "Cumulative net cash (INR)": [i * finance["annual_net_savings_inr"] - finance["net_cost_inr"] for i in range(11)]})
+    fig = px.line(cash, x="Year", y="Cumulative net cash (INR)", markers=True, title="Illustrative 10-year cash recovery", color_discrete_sequence=["#28704D"])
+    fig.add_hline(y=0, line_dash="dash", line_color="#A07825")
+    show_chart(fig)
+    st.caption("Constant annual savings; no discounting, escalation or degradation.")
     st.caption(
         "Financial estimates depend on tariff, costs, "
         "credit utilization and verified subsidy eligibility."
@@ -143,20 +166,34 @@ def render_fairshare(fairshare):
         st.info("No household data available.")
         return
 
-    st.dataframe(
-        fairshare,
-        width="stretch"
-    )
+    st.caption("Smart FairShare blends equal access with demand-based allocation. Allocated energy is not necessarily fully usable.")
+    a, b, c = st.columns(3)
+    a.metric("Households served", int((fairshare["utilized_kwh"] > 0).sum()))
+    b.metric("Monthly energy utilized", format_value(fairshare["utilized_kwh"].sum(), " kWh"))
+    c.metric("Monthly household bill savings", format_value(fairshare["monthly_savings_inr"].sum(), " INR"))
+    allocated = fairshare["allocated_kwh"].sum()
+    utilized = fairshare["utilized_kwh"].sum()
+    demand = fairshare["monthly_consumption_kwh"].sum()
+    a, b = st.columns(2)
+    a.metric("Allocation utilization", format_value(100 * utilized / allocated if allocated else 0, "%"))
+    b.metric("Community demand covered", format_value(100 * utilized / demand if demand else 0, "%"))
+    st.caption("Bill savings exclude system maintenance. Equal access and demand weighting are adjustable in the sidebar.")
+    coverage = px.bar(fairshare, x="household_id", y="demand_coverage_pct", title="Electricity demand covered by solar", labels={"household_id":"Household","demand_coverage_pct":"Demand covered (%)"}, color_discrete_sequence=["#28704D"])
+    coverage.update_yaxes(range=[0,100])
+    show_chart(coverage)
+    with st.expander("Household allocation details"):
+        st.dataframe(fairshare, hide_index=True, width="stretch")
 
     fig = px.bar(
         fairshare,
         x="household_id",
         y="allocated_kwh",
-        color="household_id",
+        color_discrete_sequence=["#28704D"],
+        labels={"household_id":"Household","allocated_kwh":"Allocated energy (kWh)"},
         title="Energy Allocation by Household"
     )
 
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
     fig = px.bar(
         fairshare,
@@ -166,7 +203,7 @@ def render_fairshare(fairshare):
         color_discrete_sequence=["#22C55E"]
     )
 
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
 
 def render_community(community):
@@ -195,6 +232,8 @@ def render_community(community):
                 st.info("Comparison unavailable.")
                 continue
 
+            st.metric("Capacity per household", format_value(data["capacity_per_household_kw"], " kWp"))
+            st.metric("Cost per equivalent kWp", format_value(data["cost_per_equivalent_kw_inr"], " INR"))
             st.metric(
                 "Investment per Household",
                 format_value(
@@ -219,6 +258,7 @@ def render_community(community):
                 )
             )
 
+    st.caption("Upfront costs may reflect different capacities per household; compare cost per equivalent kWp for a capacity-normalized view.")
     st.metric(
         "Upfront Investment Reduction",
         format_value(
@@ -240,16 +280,31 @@ def render_optimization(optimization):
         (c3, "climate_first", "Climate First")
     ]:
 
-        with column:
+        with column, st.container(border=True):
 
             st.subheader(title)
+            st.caption({"budget_first":"Lowest cost meeting your energy target.", "savings_first":"Highest modeled net benefit over your planning horizon.", "climate_first":"Maximum feasible clean energy generation."}[key])
 
             candidate = optimization.get(key)
 
             if candidate is None:
                 st.info("No feasible option.")
             else:
-                st.write(candidate)
+                st.metric("System capacity", format_value(candidate["capacity_kw"], " kWp"))
+                for label, field, unit in [
+                    ("Upfront investment", "investment_inr", " INR"),
+                    ("Annual generation", "annual_generation_kwh", " kWh"),
+                    ("Annual net savings", "annual_net_savings_inr", " INR"),
+                    ("Horizon net benefit", "horizon_net_benefit_inr", " INR"),
+                    ("Simple payback", "payback_years", " years"),
+                ]:
+                    st.markdown(f"**{label}**  \\n{format_value(candidate[field], unit)}")
+
+    savings = optimization.get("savings_first")
+    climate = optimization.get("climate_first")
+    if savings is not None and climate is not None and savings["capacity_kw"] == climate["capacity_kw"]:
+        st.info("Savings First and Climate First coincide: the maximum feasible capacity also maximizes modeled net benefit under these assumptions.")
+    st.caption("Optimizer comparisons use pooled demand before household allocation constraints and exclude subsidies.")
 
     candidates = optimization.get("candidates")
 

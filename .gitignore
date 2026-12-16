@@ -26,4 +26,8 @@ Thumbs.db
 # Temporary files
 *.log
 *.tmp
-S
+
+# React generated dependencies and build output
+web/node_modules/
+web/dist/
+web/.vite/

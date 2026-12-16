@@ -1,0 +1,41 @@
+name: Validate React and API
+on:
+  push:
+    branches: [automated-completion]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements-api.txt pytest httpx
+      - run: python -m pytest -q
+      - name: Validate API
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from api import app
+          client = TestClient(app)
+          response = client.post('/api/plan', json={})
+          assert response.status_code == 200, response.text
+          data = response.json()
+          assert abs(data['solar']['annual_generation_kwh'] - 21201.413625) < 1
+          buildings = client.get('/api/buildings').json()['features']
+          assert len(buildings) == 922
+          response = client.post('/api/plan', json={'building_id': buildings[0]['properties']['building_id']})
+          assert response.status_code == 200, response.text
+          assert response.json()['roof']['total_area_m2'] > 0
+          print('Default plan and real rooftop API checks passed')
+          PY
+      - run: npm install
+        working-directory: web
+      - run: npm run build
+        working-directory: web
