@@ -346,7 +346,7 @@ def render_dashboard(results):
 
     col1.metric(
         "Total rooftop area",
-        f"{roof['total_area_m2']:,.1f} m2",
+        f"{roof['total_area_m2']:,.1f} m²",
     )
 
     col2.metric(
@@ -410,7 +410,7 @@ def render_dashboard(results):
         )
 
     else:
-        st.info("Structural shading is not modelled.")
+        st.info("Shading is currently off. Enable Shading Simulation in the sidebar for an illustrative loss, or choose Building map and enable building-specific shading.")
 
     st.divider()
     st.header("Alternative Financial Scenarios")
@@ -444,16 +444,15 @@ def render_dashboard(results):
 
     scenario_table = pd.DataFrame(scenario_rows)
 
-    st.dataframe(
-        scenario_table,
-        hide_index=True,
-        width="stretch",
-    )
+    display_table = scenario_table.copy()
+    for column in ["Annual net savings (INR)", "Annual export revenue (INR)"]:
+        display_table[column] = display_table[column].map(lambda value: format_value(value, " INR"))
+    st.dataframe(display_table, hide_index=True, width="stretch")
 
     st.bar_chart(
         scenario_table.set_index("Scenario")[
             "Annual net savings (INR)"
-        ]
+        ], color="#28704D"
     )
 
     st.caption(
@@ -471,11 +470,7 @@ def render_dashboard(results):
     st.caption("This is a planning tool, not a structural survey, engineering certification or utility approval.")
     with st.expander("Model assumptions and limitations"):
 
-        for key, value in assumptions.items():
-
-            label = key.replace("_", " ").capitalize()
-
-            st.write(f"**{label}:** {value}")
+        st.dataframe(pd.DataFrame([{"Assumption": key.replace("_", " ").capitalize(), "Value": str(value)} for key, value in assumptions.items() if key != "disclaimer"]), hide_index=True, width="stretch")
 
     st.warning(assumptions["disclaimer"])
 
