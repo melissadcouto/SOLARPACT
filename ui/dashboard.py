@@ -15,7 +15,7 @@ def render_inputs():
 
     usable_fraction = st.sidebar.slider(
         "Usable rooftop fraction",
-        min_value=0.1,
+        min_value=0.0,
         max_value=1.0,
         value=0.65
     )
@@ -26,22 +26,29 @@ def render_inputs():
         value=8.0
     )
 
+    with st.sidebar.expander("Advanced Assumptions"):
+        emission_factor = st.number_input(
+            "CEA national grid emission factor, FY 2023–24",
+            min_value=0.0,
+            value=0.727,
+            step=0.001,
+            format="%.3f",
+            help="Historical grid emission factor in kg CO₂/kWh."
+        )
+
     return {
         "total_area_m2": total_area,
         "usable_fraction": usable_fraction,
-        "area_per_kw": area_per_kw
+        "area_per_kw": area_per_kw,
+        "emission_factor": emission_factor
     }
 
 
 def render_dashboard(results):
-    st.title("☀️ SOLARPACT")
-    st.subheader("Shared Rooftop Solar Feasibility Dashboard")
-
-    st.write(
-        "Estimate rooftop solar potential using building area."
-    )
 
     roof = results["roof"]
+
+    st.header("Rooftop Solar Potential")
 
     col1, col2, col3 = st.columns(3)
 
@@ -61,27 +68,43 @@ def render_dashboard(results):
     )
 
     st.divider()
-    st.subheader("Rooftop Area Analysis")
 
-    chart_data = {
-        "Area Type": ["Usable Area", "Unused Area"],
-        "Area (m²)": [
-            roof["usable_area_m2"],
-            roof["total_area_m2"] - roof["usable_area_m2"]
-        ]
-    }
+    st.subheader("Rooftop Area Distribution")
 
-    fig = px.pie(
-        chart_data,
-        names="Area Type",
-        values="Area (m²)",
-        title="Rooftop Area Distribution",
-        hole=0.45
-    )
+    if roof["total_area_m2"] > 0:
 
-    st.plotly_chart(fig, width="stretch")
+        chart_data = {
+            "Area Type": [
+                "Usable Area",
+                "Unused Area"
+            ],
+            "Area (m²)": [
+                roof["usable_area_m2"],
+                roof["total_area_m2"]
+                - roof["usable_area_m2"]
+            ]
+        }
 
-    st.info(
-        "This is an initial rooftop feasibility estimate, "
-        "not a certified structural assessment."
+        fig = px.pie(
+            chart_data,
+            names="Area Type",
+            values="Area (m²)",
+            hole=0.45,
+            color_discrete_sequence=[
+                "#22C55E",
+                "#CBD5E1"
+            ]
+        )
+
+        st.plotly_chart(
+            fig,
+            width="stretch"
+        )
+
+    else:
+        st.info("No rooftop area available.")
+
+    st.caption(
+        "Preliminary rooftop feasibility estimate. "
+        "Structural suitability requires professional assessment."
     )
