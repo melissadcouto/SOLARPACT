@@ -8,6 +8,7 @@ click==8.5.1
 colorama==0.4.6
 folium==1.0.0
 h11==0.16.0
+h5py==3.16.0
 idna==3.22
 iniconfig==2.3.1
 itsdangerous==2.2.0
@@ -23,6 +24,7 @@ pillow==13.0.0
 plotly==7.2.0
 pluggy==1.7.0
 protobuf==7.37.0
+pvlib==0.16.1
 pyarrow==26.0.1
 pydeck==0.9.4
 pygments==2.21.0
@@ -30,9 +32,11 @@ pyproj==3.8.0
 pytest==9.2.0
 python-dateutil==4.0.0
 python-multipart==0.0.34
+pytz==2026.6
 referencing==0.37.0
 requests==2.34.2
 rpds-py==2026.9.1
+scipy==1.18.1
 shapely==2.2.0
 starlette==1.10.0
 streamlit==1.68.0
