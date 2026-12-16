@@ -230,7 +230,7 @@ def resolve_shading(inputs):
     return monthly_shading, "Estimated structural shading"
 
 
-def calculate_results(inputs, monthly_ghi):
+def calculate_results(inputs, monthly_ghi, selected_priority=None):
     """Connect all SOLARPACT calculation engines."""
 
     from engines.roof import assess_roof
@@ -330,16 +330,21 @@ def calculate_results(inputs, monthly_ghi):
         else 0
     )
 
-    selected_scenario = st.sidebar.radio(
-        "Installation priority",
-        options=available_scenarios,
-        index=default_index,
-        help=(
-            "Choose whether to prioritise affordability, "
-            "long-term financial benefit or solar generation."
-        ),
-        key="installation_priority",
-    )
+    if selected_priority is not None:
+        if selected_priority not in available_scenarios:
+            raise ValueError("Selected installation priority is unavailable.")
+        selected_scenario = selected_priority
+    else:
+        selected_scenario = st.sidebar.radio(
+            "Installation priority",
+            options=available_scenarios,
+            index=default_index,
+            help=(
+                "Choose whether to prioritise affordability, "
+                "long-term financial benefit or solar generation."
+            ),
+            key="installation_priority",
+        )
 
     selected = optimization[
         scenario_options[selected_scenario]
