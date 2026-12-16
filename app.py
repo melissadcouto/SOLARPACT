@@ -111,15 +111,48 @@ def calculate_results(inputs, monthly_ghi):
         horizon_years=inputs["horizon_years"],
     )
 
-    # Use Savings First as the default scenario.
-    selected = optimization["savings_first"]
+    # 4. Interactive installation priority
+    scenario_options = {
+        "Budget First": "budget_first",
+        "Savings First": "savings_first",
+        "Climate First": "climate_first",
+    }
 
-    capacity = (
-        selected["capacity_kw"]
-        if selected is not None else 0.0
+    available_scenarios = [
+        name
+        for name, key in scenario_options.items()
+        if optimization[key] is not None
+    ]
+
+    if not available_scenarios:
+        raise ValueError(
+            "No installation scenarios are available."
+        )
+
+    default_index = (
+        available_scenarios.index("Savings First")
+        if "Savings First" in available_scenarios
+        else 0
     )
 
-    # 4. Calculate solar generation
+    selected_scenario = st.sidebar.radio(
+        "Installation priority",
+        options=available_scenarios,
+        index=default_index,
+        help=(
+            "Choose whether to prioritise affordability, "
+            "long-term financial benefit or solar generation."
+        ),
+        key="installation_priority",
+    )
+
+    selected = optimization[
+        scenario_options[selected_scenario]
+    ]
+
+    capacity = float(selected["capacity_kw"])
+
+    # 5. Calculate solar generation
     solar = calculate_generation(
         capacity_kw=capacity,
         monthly_ghi=monthly_ghi,
@@ -134,7 +167,7 @@ def calculate_results(inputs, monthly_ghi):
         "average_monthly_generation_kwh"
     ]
 
-    # 5. Financial analysis
+    # 6. Financial analysis
     gross_cost = capacity * inputs["cost_per_kw"]
 
     subsidy = min(
@@ -157,13 +190,13 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
-    # 6. Environmental impact
+    # 7. Environmental impact
     impact = calculate_impact(
         annual_generation_kwh=annual_generation,
         emission_factor=inputs["emission_factor"],
     )
 
-    # 7. FairShare energy allocation
+    # 8. FairShare energy allocation
     fairshare = allocate_energy(
         households=households,
         monthly_generation_kwh=monthly_generation,
@@ -175,7 +208,7 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
-    # 8. Community versus individual solar
+    # 9. Community versus individual solar
     community = compare_community(
         capacity_kw=capacity,
         households=households,
@@ -197,10 +230,10 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
-    # 9. Record assumptions for transparency
+    # 10. Record assumptions for transparency
     assumptions = {
         "selected_capacity_kw": capacity,
-        "selected_scenario": "Savings First",
+        "selected_scenario": selected_scenario,
         "annual_demand_kwh": annual_demand,
         "household_count": len(households),
         "tariff": inputs["tariff"],
@@ -223,7 +256,7 @@ def calculate_results(inputs, monthly_ghi):
         ),
     }
 
-    # 10. Return dashboard-ready results
+    # 11. Return dashboard-ready results
     return {
         "roof": roof,
         "solar": solar,
