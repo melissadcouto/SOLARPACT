@@ -33,14 +33,21 @@ def render_building_map(buildings, geojson_path=None, selected_id=None):
         ) as file:
             geojson_data = json.load(file)
 
+        areas = buildings.set_index('building_id')['footprint_area_m2'].to_dict()
+        for feature in geojson_data['features']:
+            props = feature['properties']
+            props['display_area'] = f"{areas.get(props['building_id'], 0):,.2f} m²"
+
         footprint_layer = folium.GeoJson(
             geojson_data,
             name="Building Footprints",
+            tooltip=folium.GeoJsonTooltip(fields=["building_id", "display_area"], aliases=["Building:", "Footprint:"]),
+            popup=folium.GeoJsonPopup(fields=["building_id", "display_area"], aliases=["Building:", "Footprint:"]),
             style_function=lambda feature: {
                 "fillColor": "#E8A317" if selected_id is not None and feature.get("properties", {}).get("building_id") == selected_id else "#22C55E",
                 "color": "#15803D",
-                "weight": 2,
-                "fillOpacity": 0.45
+                "weight": 1,
+                "fillOpacity": 0.28
             }
         ).add_to(building_map)
 
@@ -54,6 +61,9 @@ def render_building_map(buildings, geojson_path=None, selected_id=None):
             building_map.fit_bounds(bounds)
 
     for _, building in buildings.iterrows():
+
+        if geojson_path is not None and building["building_id"] != selected_id:
+            continue
 
         building_id = escape(
             str(building["building_id"])
