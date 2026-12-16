@@ -7,7 +7,7 @@ from html import escape
 from streamlit_folium import st_folium
 
 
-def render_building_map(buildings, geojson_path=None):
+def render_building_map(buildings, geojson_path=None, selected_id=None):
 
     st.subheader("Interactive Building Map")
 
@@ -37,7 +37,7 @@ def render_building_map(buildings, geojson_path=None):
             geojson_data,
             name="Building Footprints",
             style_function=lambda feature: {
-                "fillColor": "#22C55E",
+                "fillColor": "#E8A317" if selected_id is not None and feature.get("properties", {}).get("building_id") == selected_id else "#22C55E",
                 "color": "#15803D",
                 "weight": 2,
                 "fillOpacity": 0.45
@@ -76,7 +76,7 @@ def render_building_map(buildings, geojson_path=None):
                 max_width=250
             ),
             tooltip=building_id,
-            color="#15803D",
+            color="#E8A317" if building["building_id"] == selected_id else "#15803D",
             fill=True,
             fill_opacity=0.8
         ).add_to(building_map)
@@ -92,5 +92,5 @@ def render_building_map(buildings, geojson_path=None):
     )
 
     st.caption(
-        "Building footprint boundaries and estimated locations."
+        "Building footprint boundaries and estimated locations. Gold marks the selected rooftop. Map data © OpenStreetMap contributors."
     )
