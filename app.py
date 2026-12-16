@@ -479,6 +479,51 @@ def calculate_results(inputs, monthly_ghi, selected_priority=None):
         vnm_credit_utilization=vnm_credit_utilization,
     )
 
+    # 10b. Optional advanced analytics. These are independent
+    # pooled-demand estimates, never added to FairShare savings.
+    from engines.seasonal_balance import calculate_seasonal_balance
+    from engines.sensitivity import analyze_sensitivity
+
+    seasonal_balance = calculate_seasonal_balance(
+        monthly_generation=solar["monthly_generation"],
+        monthly_demand_kwh=annual_demand / 12,
+        tariff=inputs["tariff"],
+        credit_utilization=inputs["credit_utilization"],
+        export_tariff=0.0,
+        export_fraction=0.0,
+    )
+
+    # Sensitivity uses the baseline pooled annual financial model.
+    # Main dashboard finance is FairShare-reconciled and may differ.
+    try:
+        sensitivity = analyze_sensitivity(
+            capacity_kw=capacity,
+            annual_generation_kwh=annual_generation,
+            annual_demand_kwh=annual_demand,
+            cost_per_kw=inputs["cost_per_kw"],
+            tariff=inputs["tariff"],
+            subsidy_inr=subsidy,
+            annual_maintenance_rate=inputs[
+                "annual_maintenance_rate"
+            ],
+            credit_utilization=inputs["credit_utilization"],
+            export_tariff=0.0,
+            export_fraction=0.0,
+        )
+    except ValueError as exc:
+        # For example, a fixed subsidy may exceed a cheaper
+        # optimistic installation. Keep the main plan usable.
+        if "Subsidy exceeds scenario gross cost." not in str(exc):
+            raise
+        sensitivity = {
+            "available": False,
+            "reason": str(exc),
+            "scenarios": {},
+            "sensitivity": [],
+        }
+    else:
+        sensitivity["available"] = True
+
     # 11. Environmental impact
 
     impact = calculate_impact(
@@ -626,6 +671,8 @@ def calculate_results(inputs, monthly_ghi, selected_priority=None):
         "assumptions": assumptions,
         "shading": shading,
         "financial_scenarios": financial_scenarios,
+        "sensitivity": sensitivity,
+        "seasonal_balance": seasonal_balance,
     }
 
 
