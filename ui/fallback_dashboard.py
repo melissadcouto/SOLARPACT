@@ -24,12 +24,34 @@ def render_inputs():
 
     st.sidebar.header("Rooftop Details")
 
+    mapped_area = None
+    cached_map = DATA_DIR / "christ_buildings.geojson"
+    mode = st.sidebar.radio("Rooftop source", ["Manual assessment", "Building map"])
+    if mode == "Building map":
+        if cached_map.exists():
+            try:
+                from engines.geometry import load_building_geojson
+                from ui.map_view import render_building_map
+                buildings = load_building_geojson(cached_map)
+                selected = st.selectbox("Select rooftop", buildings["building_id"].tolist())
+                render_building_map(buildings, cached_map, selected_id=selected)
+                mapped_area = float(buildings.loc[buildings["building_id"] == selected, "footprint_area_m2"].iloc[0])
+                st.caption("Mapped footprint is an estimate of roof plan area, not a structural survey.")
+            except (ValueError, OSError, ImportError) as exc:
+                st.warning(f"Building map unavailable: {exc}. Use manual assessment.")
+        else:
+            st.info("No verified cached building footprints available. Manual assessment remains available.")
+
     total_area = st.sidebar.number_input(
         "Total rooftop area (m2)",
         min_value=0.0,
         value=300.0,
         step=50.0,
+        disabled=mapped_area is not None,
     )
+    if mapped_area is not None:
+        total_area = mapped_area
+        st.sidebar.metric("Mapped footprint", f"{mapped_area:,.1f} m²")
 
     usable_fraction = st.sidebar.slider(
         "Usable rooftop fraction",
