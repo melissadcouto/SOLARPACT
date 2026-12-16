@@ -1,0 +1,39 @@
+name: Validate SOLARPACT
+on:
+  push:
+    branches: [automated-completion]
+  pull_request:
+    branches: [integration]
+  workflow_dispatch:
+    inputs:
+      fetch_osm:
+        description: Retrieve real building footprints
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pytest
+      - run: python -m compileall -q app.py engines ui scripts
+      - run: python -m pytest -q
+  osm:
+    if: github.event_name == 'workflow_dispatch' && inputs.fetch_osm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install shapely
+      - run: python scripts/cache_osm_buildings.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-osm-footprints
+          path: data/christ_buildings.geojson
