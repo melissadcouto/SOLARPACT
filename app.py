@@ -49,6 +49,131 @@ def load_solar_data():
     return data
 
 
+def reconcile_finance(
+    finance,
+    fairshare,
+    annual_generation,
+):
+    """Align financial savings with household energy credits."""
+
+    finance = finance.copy()
+
+    potential_gross_savings = float(
+        finance["annual_gross_savings_inr"]
+    )
+
+    potential_net_savings = float(
+        finance["annual_net_savings_inr"]
+    )
+
+    annual_utilized_energy = float(
+        fairshare["utilized_kwh"].sum()
+    ) * 12
+
+    annual_gross_savings = float(
+        fairshare["monthly_savings_inr"].sum()
+    ) * 12
+
+    annual_maintenance = float(
+        finance["annual_maintenance_inr"]
+    )
+
+    annual_net_savings = (
+        annual_gross_savings - annual_maintenance
+    )
+
+    net_cost = float(finance["net_cost_inr"])
+
+    annual_unutilized_energy = max(
+        0.0,
+        annual_generation - annual_utilized_energy,
+    )
+
+    allocation_efficiency = (
+        annual_utilized_energy
+        / annual_generation * 100
+        if annual_generation > 0
+        else 0.0
+    )
+
+    payback = (
+        net_cost / annual_net_savings
+        if annual_net_savings > 0
+        else None
+    )
+
+    finance.update({
+        "annual_utilized_energy_kwh":
+            annual_utilized_energy,
+
+        "annual_gross_savings_inr":
+            annual_gross_savings,
+
+        "annual_net_savings_inr":
+            annual_net_savings,
+
+        "monthly_net_savings_inr":
+            annual_net_savings / 12,
+
+        "payback_years":
+            payback,
+
+        "potential_annual_gross_savings_inr":
+            potential_gross_savings,
+
+        "potential_annual_net_savings_inr":
+            potential_net_savings,
+
+        "annual_savings_gap_inr":
+            max(
+                0.0,
+                potential_gross_savings
+                - annual_gross_savings,
+            ),
+
+        "annual_unutilized_energy_kwh":
+            annual_unutilized_energy,
+
+        "allocation_efficiency_pct":
+            allocation_efficiency,
+    })
+
+    return finance
+
+
+def reconcile_community(community, finance):
+    """Align shared community savings with FairShare."""
+
+    community = community.copy()
+
+    if community["shared"] is None:
+        return community
+
+    household_count = community["household_count"]
+
+    shared = community["shared"].copy()
+
+    annual_savings_per_household = (
+        finance["annual_net_savings_inr"]
+        / household_count
+    )
+
+    shared.update({
+        "annual_net_savings_per_household_inr":
+            annual_savings_per_household,
+
+        "monthly_net_savings_per_household_inr":
+            annual_savings_per_household / 12,
+
+        "payback_years":
+            finance["payback_years"],
+    })
+
+    community["shared"] = shared
+
+    return community
+
+
 def calculate_results(inputs, monthly_ghi):
     """Connect all SOLARPACT calculation engines."""
 
@@ -167,7 +292,19 @@ def calculate_results(inputs, monthly_ghi):
         "average_monthly_generation_kwh"
     ]
 
-    # 6. Financial analysis
+    # 6. Calculate household energy allocation
+    fairshare = allocate_energy(
+        households=households,
+        monthly_generation_kwh=monthly_generation,
+        tariff=inputs["tariff"],
+        strategy=inputs["strategy"],
+        alpha=inputs["alpha"],
+        credit_utilization=inputs[
+            "credit_utilization"
+        ],
+    )
+
+    # 7. Financial analysis
     gross_cost = capacity * inputs["cost_per_kw"]
 
     subsidy = min(
@@ -190,22 +327,17 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
-    # 7. Environmental impact
+    # Reconcile pooled savings with household credits
+    finance = reconcile_finance(
+        finance=finance,
+        fairshare=fairshare,
+        annual_generation=annual_generation,
+    )
+
+    # 8. Environmental impact
     impact = calculate_impact(
         annual_generation_kwh=annual_generation,
         emission_factor=inputs["emission_factor"],
-    )
-
-    # 8. FairShare energy allocation
-    fairshare = allocate_energy(
-        households=households,
-        monthly_generation_kwh=monthly_generation,
-        tariff=inputs["tariff"],
-        strategy=inputs["strategy"],
-        alpha=inputs["alpha"],
-        credit_utilization=inputs[
-            "credit_utilization"
-        ],
     )
 
     # 9. Community versus individual solar
@@ -230,6 +362,11 @@ def calculate_results(inputs, monthly_ghi):
         ],
     )
 
+    community = reconcile_community(
+        community,
+        finance,
+    )
+
     # 10. Record assumptions for transparency
     assumptions = {
         "selected_capacity_kw": capacity,
@@ -248,6 +385,27 @@ def calculate_results(inputs, monthly_ghi):
         "community_subsidy_inr": subsidy,
         "allocation_strategy": inputs["strategy"],
         "alpha": inputs["alpha"],
+
+        "financial_model": (
+            "Allocation-adjusted household credits"
+        ),
+
+        "optimization_model": (
+            "Pooled-demand planning estimates; "
+            "subsidies and individual allocation "
+            "constraints are excluded from optimisation."
+        ),
+
+        "allocation_model": (
+            "Average monthly generation and constant "
+            "monthly household demand."
+        ),
+
+        "impact_model": (
+            "Potential grid emissions avoided, assuming "
+            "generated solar energy displaces grid energy."
+        ),
+
         "disclaimer": (
             "Preliminary feasibility estimates only. "
             "Shared solar credits are simulated. "
