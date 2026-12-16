@@ -1,6 +1,13 @@
 
 import streamlit as st
 import plotly.express as px
+import pandas as pd
+
+def show_chart(fig):
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(l=12,r=12,t=55,b=12), font=dict(color="#244536"), title_font_size=17)
+    fig.update_yaxes(gridcolor="#dce5dc")
+    st.plotly_chart(fig, width="stretch")
+
 
 
 def format_value(value, suffix=""):
@@ -59,7 +66,7 @@ def render_solar(solar):
         color_discrete_sequence=["#EAB308"]
     )
 
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
 
 def render_finance(finance):
@@ -109,6 +116,11 @@ def render_finance(finance):
         )
     )
 
+    cash = pd.DataFrame({"Year": list(range(11)), "Cumulative net cash (INR)": [i * finance["annual_net_savings_inr"] - finance["net_cost_inr"] for i in range(11)]})
+    fig = px.line(cash, x="Year", y="Cumulative net cash (INR)", markers=True, title="Illustrative 10-year cash recovery", color_discrete_sequence=["#28704D"])
+    fig.add_hline(y=0, line_dash="dash", line_color="#A07825")
+    show_chart(fig)
+    st.caption("Constant annual savings; no discounting, escalation or degradation.")
     st.caption(
         "Financial estimates depend on tariff, costs, "
         "credit utilization and verified subsidy eligibility."
@@ -151,20 +163,24 @@ def render_fairshare(fairshare):
         st.info("No household data available.")
         return
 
-    st.dataframe(
-        fairshare,
-        width="stretch"
-    )
+    st.caption("Smart FairShare blends equal access with demand-based allocation. Allocated energy is not necessarily fully usable.")
+    a, b, c = st.columns(3)
+    a.metric("Households served", len(fairshare))
+    b.metric("Monthly energy utilized", format_value(fairshare["utilized_kwh"].sum(), " kWh"))
+    c.metric("Monthly household bill savings", format_value(fairshare["monthly_savings_inr"].sum(), " INR"))
+    with st.expander("Household allocation details"):
+        st.dataframe(fairshare, hide_index=True, width="stretch")
 
     fig = px.bar(
         fairshare,
         x="household_id",
         y="allocated_kwh",
-        color="household_id",
+        color_discrete_sequence=["#28704D"],
+        labels={"household_id":"Household","allocated_kwh":"Allocated energy (kWh)"},
         title="Energy Allocation by Household"
     )
 
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
     fig = px.bar(
         fairshare,
@@ -174,7 +190,7 @@ def render_fairshare(fairshare):
         color_discrete_sequence=["#22C55E"]
     )
 
-    st.plotly_chart(fig, width="stretch")
+    show_chart(fig)
 
 
 def render_community(community):
@@ -251,9 +267,10 @@ def render_optimization(optimization):
         (c3, "climate_first", "Climate First")
     ]:
 
-        with column:
+        with column, st.container(border=True):
 
             st.subheader(title)
+            st.caption({"budget_first":"Lowest cost meeting your energy target.", "savings_first":"Highest modeled net benefit over your planning horizon.", "climate_first":"Maximum feasible clean energy generation."}[key])
 
             candidate = optimization.get(key)
 
