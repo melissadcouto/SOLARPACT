@@ -1,0 +1,286 @@
+
+import streamlit as st
+import plotly.express as px
+
+
+def format_value(value, suffix=""):
+
+    if value is None:
+        return "N/A"
+
+    return f"{value:,.2f}{suffix}"
+
+
+def render_solar(solar):
+
+    st.header("Solar Energy Generation")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "Annual Generation",
+        format_value(
+            solar["annual_generation_kwh"],
+            " kWh"
+        )
+    )
+
+    c2.metric(
+        "Average Monthly Generation",
+        format_value(
+            solar["average_monthly_generation_kwh"],
+            " kWh"
+        )
+    )
+
+    c3.metric(
+        "Annual Specific Yield",
+        format_value(
+            solar["annual_yield_kwh_per_kw"],
+            " kWh/kW"
+        )
+    )
+
+    monthly = solar["monthly_generation"]
+
+    fig = px.bar(
+        monthly,
+        x="month",
+        y="generation_kwh",
+        title="Monthly Solar Generation",
+        color_discrete_sequence=["#EAB308"]
+    )
+
+    st.plotly_chart(fig, width="stretch")
+
+
+def render_finance(finance):
+
+    st.header("Financial Feasibility")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "Gross Installation Cost",
+        format_value(finance["gross_cost_inr"], " INR")
+    )
+
+    c2.metric(
+        "Net Investment",
+        format_value(finance["net_cost_inr"], " INR")
+    )
+
+    c3.metric(
+        "Payback Period",
+        format_value(finance["payback_years"], " years")
+    )
+
+    c4, c5, c6 = st.columns(3)
+
+    c4.metric(
+        "Annual Net Savings",
+        format_value(
+            finance["annual_net_savings_inr"],
+            " INR"
+        )
+    )
+
+    c5.metric(
+        "Monthly Net Savings",
+        format_value(
+            finance["monthly_net_savings_inr"],
+            " INR"
+        )
+    )
+
+    c6.metric(
+        "Annual Maintenance",
+        format_value(
+            finance["annual_maintenance_inr"],
+            " INR"
+        )
+    )
+
+    st.caption(
+        "Financial estimates depend on tariff, costs, "
+        "credit utilization and verified subsidy eligibility."
+    )
+
+
+def render_impact(impact):
+
+    st.header("Environmental Impact")
+
+    c1, c2 = st.columns(2)
+
+    c1.metric(
+        "Annual CO₂ Avoided",
+        format_value(
+            impact["annual_co2_avoided_kg"],
+            " kg"
+        )
+    )
+
+    c2.metric(
+        "Annual CO₂ Avoided",
+        format_value(
+            impact["annual_co2_avoided_tonnes"],
+            " tonnes"
+        )
+    )
+
+    st.caption(
+        "Estimated emissions avoided under the model's "
+        "grid displacement assumptions."
+    )
+
+
+def render_fairshare(fairshare):
+
+    st.header("FairShare Energy Allocation")
+
+    if fairshare.empty:
+        st.info("No household data available.")
+        return
+
+    st.dataframe(
+        fairshare,
+        width="stretch"
+    )
+
+    fig = px.bar(
+        fairshare,
+        x="household_id",
+        y="allocated_kwh",
+        color="household_id",
+        title="Energy Allocation by Household"
+    )
+
+    st.plotly_chart(fig, width="stretch")
+
+    fig = px.bar(
+        fairshare,
+        x="household_id",
+        y="monthly_savings_inr",
+        title="Monthly Household Savings",
+        color_discrete_sequence=["#22C55E"]
+    )
+
+    st.plotly_chart(fig, width="stretch")
+
+
+def render_community(community):
+
+    st.header("Shared vs Individual Solar")
+
+    st.metric(
+        "Participating Households",
+        community["household_count"]
+    )
+
+    c1, c2 = st.columns(2)
+
+    for column, key, title in [
+        (c1, "shared", "Shared Solar"),
+        (c2, "individual", "Individual Solar")
+    ]:
+
+        with column:
+
+            st.subheader(title)
+
+            data = community.get(key)
+
+            if data is None:
+                st.info("Comparison unavailable.")
+                continue
+
+            st.metric(
+                "Investment per Household",
+                format_value(
+                    data["investment_per_household_inr"],
+                    " INR"
+                )
+            )
+
+            st.metric(
+                "Monthly Net Savings",
+                format_value(
+                    data["monthly_net_savings_per_household_inr"],
+                    " INR"
+                )
+            )
+
+            st.metric(
+                "Payback Period",
+                format_value(
+                    data["payback_years"],
+                    " years"
+                )
+            )
+
+    st.metric(
+        "Upfront Investment Reduction",
+        format_value(
+            community.get("upfront_reduction_pct"),
+            "%"
+        )
+    )
+
+
+def render_optimization(optimization):
+
+    st.header("Solar Budget Optimizer")
+
+    c1, c2, c3 = st.columns(3)
+
+    for column, key, title in [
+        (c1, "budget_first", "Budget First"),
+        (c2, "savings_first", "Savings First"),
+        (c3, "climate_first", "Climate First")
+    ]:
+
+        with column:
+
+            st.subheader(title)
+
+            candidate = optimization.get(key)
+
+            if candidate is None:
+                st.info("No feasible option.")
+            else:
+                st.write(candidate)
+
+    candidates = optimization.get("candidates")
+
+    if candidates is not None and len(candidates) > 0:
+
+        with st.expander("All Feasible Options"):
+
+            st.dataframe(
+                candidates,
+                width="stretch"
+            )
+
+    for warning in optimization.get("warnings", []):
+        st.warning(warning)
+
+
+def render_extended_results(results):
+
+    sections = {
+        "solar": render_solar,
+        "finance": render_finance,
+        "impact": render_impact,
+        "fairshare": render_fairshare,
+        "community": render_community,
+        "optimization": render_optimization
+    }
+
+    for key, renderer in sections.items():
+
+        if key in results and results[key] is not None:
+
+            st.divider()
+
+            renderer(results[key])
