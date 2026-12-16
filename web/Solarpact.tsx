@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import './style.css';
+import { Science } from './Science';
 import RoofMap from './RoofMap.jsx';
 const solarHero = '/assets/solar-hero.webp';
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-type Section = 'overview' | 'rooftop' | 'optimizer' | 'fairshare' | 'economics';
+type Section = 'overview' | 'rooftop' | 'optimizer' | 'fairshare' | 'economics' | 'science';
 type Priority = 'Budget First' | 'Savings First' | 'Climate First';
 const PRIORITIES: {id:Priority,key:string,description:string}[] = [
  {id:'Budget First',key:'budget_first',description:'Lowest investment meeting your target'},
@@ -219,13 +220,13 @@ export const Solarpact = () => {
     URL.revokeObjectURL(url);
   };
   const maxMonth = Math.max(...c.monthly, 1);
-  const pageTitles:Record<Section,string> = {overview:'Solar assessment',rooftop:'Rooftop map',optimizer:'Budget optimiser',fairshare:'FairShare allocation',economics:'Economics & impact'};
+  const pageTitles:Record<Section,string> = {overview:'Solar assessment',rooftop:'Rooftop map',optimizer:'Budget optimiser',fairshare:'FairShare allocation',economics:'Economics & impact',science:'Science & calculators'};
   const pageDescriptions:Record<Section,string> = {
    overview:'Estimate rooftop capacity, seasonal generation and budget feasibility.',
    rooftop:'Select a cached Bengaluru building footprint or enter a rooftop area manually.',
    optimizer:'Compare genuine Python engine installation scenarios under your constraints.',
    fairshare:'Distribute estimated solar generation across the community and compare allocation strategies.',
-   economics:'Evaluate indicative cost, allocation-adjusted savings and environmental impact.'};
+   economics:'Evaluate indicative cost, allocation-adjusted savings and environmental impact.',science:'Inspect the data, formulas, financial uncertainty and seasonal demand balance.'};
   return <div className="sp-site" id="solar-home">
    <header className="sp-header">
     <a href="#solar-home" className="sp-brand-button" onClick={goHome} aria-label="Solarpact home"><Mark /></a>
@@ -286,7 +287,7 @@ export const Solarpact = () => {
      <div className="sp-app-heading"><div><SectionLabel>SHARED SOLAR DECISION SUPPORT</SectionLabel><h1>{pageTitles[section]}<span>.</span></h1><p>{pageDescriptions[section]}</p></div><div className="sp-demo-label" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"} /> {error?"API needs attention":busy?"Calculating scenario…":"Python engine connected"}<br /><small>Bengaluru · synthetic household demand</small></div></div>
      <div className="sp-planner">
       <aside className="sp-controls">
-       <div className="sp-control-heading"><h2>Scenario inputs</h2><button onClick={reset} className="sp-reset">Reset ↺</button></div>
+       <div className="sp-panel"><h3>What do you want to explore?</h3><p>Choose a goal, then enter your rooftop area and budget below.</p><div className="science-guide"><button className="sp-small-button" onClick={()=>{setPriority('Budget First');setSection('optimizer')}}>Affordability</button><button className="sp-small-button" onClick={()=>{setPriority('Savings First');setSection('economics')}}>Savings</button><button className="sp-small-button" onClick={()=>{setPriority('Climate First');setSection('overview')}}>Climate impact</button><button className="sp-small-button" onClick={()=>setSection('fairshare')}>Share credits</button><button className="sp-small-button" onClick={()=>setSection('science')}>Learn the formulas</button></div></div><div className="sp-control-heading"><h2>Scenario inputs</h2><button onClick={reset} className="sp-reset">Reset ↺</button></div>
        <div className="sp-subtitle">ROOFTOP</div>
        <NumberInput label="Total rooftop area" value={buildingId&&result?c.totalArea:area} onChange={setArea} disabled={!!buildingId} suffix="m²" min={0} max={10000} step={50} />
        <div className="sp-map-actions"><button className="sp-small-button" onClick={()=>setSection('rooftop')}>Choose mapped rooftop</button>{buildingId&&<button className="sp-reset" onClick={manualMode}>Use manual area</button>}</div>
@@ -302,7 +303,7 @@ export const Solarpact = () => {
        <div className="sp-updates" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"}/> {busy?"Calculating with Python…":error?"Last calculation failed":result?"Results from Python engines":"Waiting for API"}</div>
       </aside>
       <div className="sp-results">
-       <div className="sp-results-nav" role="tablist" aria-label="Analysis section">{([['overview','Energy overview'], ['rooftop','Rooftop map'], ['optimizer','Optimiser'], ['fairshare','FairShare allocation'], ['economics','Economics & impact']] as const).map(([id, name]) => <button role="tab" aria-selected={section === id} className={section === id ? 'sp-tab-on' : ''} key={id} onClick={() => setSection(id)}>{name}</button>)}</div>
+       <div className="sp-results-nav" role="tablist" aria-label="Analysis section">{([['overview','Energy overview'], ['rooftop','Rooftop map'], ['optimizer','Optimiser'], ['fairshare','FairShare allocation'], ['economics','Economics & impact'], ['science','Science & calculators']] as const).map(([id, name]) => <button role="tab" aria-selected={section === id} className={section === id ? 'sp-tab-on' : ''} key={id} onClick={() => setSection(id)}>{name}</button>)}</div>
        {error&&<div className="sp-error" role="alert"><b>Could not calculate this scenario.</b><p>{error}</p><p>{result?"Showing the last successful calculation. Adjust the inputs or select another priority.":"Start the SOLARPACT Python API and retry."}</p><button className="sp-small-button" onClick={()=>setRetry(v=>v+1)}>Retry calculation</button></div>}
        {busy&&<p className="sp-busy" role="status">Calculating the scenario using your real Python engines… {result?"Showing the preceding calculation.":""}</p>}
        {section==='rooftop'&&<div className="sp-panel sp-map-panel"><div className="sp-panel-title"><div><h2>Find a rooftop in Bengaluru</h2><p>Cached OpenStreetMap building outlines. Select a footprint to connect mapped footprint geometry to the feasibility engine.</p></div><button className="sp-small-button" onClick={manualMode}>Manual area</button></div><RoofMap selectedId={buildingId} onSelect={selectBuilding}/><p className="sp-note">{buildingId?"Selected building "+buildingId+(result?" · estimated footprint "+fmt(c.totalArea,1)+" m²":""):"No mapped building selected. The manual input remains available."}</p><button className="sp-primary" onClick={()=>setSection('overview')}>View generation <Arrow/></button></div>}
@@ -360,6 +361,7 @@ export const Solarpact = () => {
        {([['self_consumption','Self-consumption','Pooled local usage'],['grid_export','Grid export','Compensated surplus assumption'],['virtual_net_metering','Simulated virtual net metering','Hypothetical pooled credits']] as const).map(([key,label,note])=><div className={'sp-billing-row '+(key==='virtual_net_metering'?'sp-billing-highlight':'')} key={key}><div><b>{label}</b><small>{note}</small></div><strong>{money(c.scenarios?.[key]?.annual_gross_savings_inr)}<small>/yr</small></strong></div>)}
        <p className="sp-note">Actual compensation and shared-energy eligibility require independent regulatory and utility verification.</p></div><div className="sp-panel sp-impact"><span className="sp-impact-label">CLIMATE IMPACT</span><strong>{fmt(c.carbon, 1)}<small> t CO₂</small></strong><p>Potential annual avoided operational grid emissions. Assumes generated solar electricity displaces grid electricity; not measured or lifecycle emissions.</p></div></>}
        </>}
+       {section==='science'&&<Science result={result}/>}
        <details className="sp-method"><summary>Data sources and model limitations</summary><p>Connected to the repository's Python calculation engines through FastAPI. Cached Bengaluru NASA POWER irradiance and OpenStreetMap footprints are used; household electricity demand is synthetic. Structural shading is modelled only for selected footprints with estimated building heights. Tariffs, costs, credit pathways and avoided emissions are assumptions, not measured outcomes. No subsidy is assumed. This is preliminary decision support, not a professional site survey.</p></details>
       </div>
      </div>
