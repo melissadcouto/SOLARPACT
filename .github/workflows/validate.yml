@@ -24,6 +24,8 @@ jobs:
       - run: python -m compileall -q app.py engines ui scripts
       - run: python -m pytest -q
   osm:
+    permissions:
+      contents: write
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.fetch_osm)
     runs-on: ubuntu-latest
     steps:
@@ -32,8 +34,21 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install shapely
-      - run: python scripts/cache_osm_buildings.py
+      - run: |
+          if [ ! -s data/christ_buildings.geojson ]; then
+            python scripts/cache_osm_buildings.py
+          fi
         timeout-minutes: 5
+      - name: Preserve verified cache on development branch
+        if: github.ref == 'refs/heads/automated-completion'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/christ_buildings.geojson
+          if ! git diff --cached --quiet; then
+            git commit -m "Cache real OpenStreetMap building footprints"
+            git push origin HEAD:automated-completion
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: verified-osm-footprints
