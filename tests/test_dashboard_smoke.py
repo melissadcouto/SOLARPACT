@@ -32,3 +32,21 @@ def test_cached_building_map():
     assert not app.exception
     assert not app.error
     assert any(metric.label == "Mapped footprint" for metric in app.metric)
+
+
+def test_analytics_navigation():
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=90)
+    app.run()
+    sections = {
+        "Solar Analytics": "Annual Generation",
+        "Financial Intelligence": "Net Investment",
+        "Smart FairShare": "Households served",
+        "Shared Solar": "Investment per Household",
+        "Solar Optimizer": "System capacity",
+        "Climate Impact": "Annual CO₂ Avoided",
+    }
+    for section, expected in sections.items():
+        app.radio(key="analytics_section").set_value(section).run()
+        assert not app.exception, section
+        assert not app.error, section
+        assert expected in [metric.label for metric in app.metric], section
