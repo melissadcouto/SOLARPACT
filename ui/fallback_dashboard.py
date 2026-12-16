@@ -41,8 +41,28 @@ def render_inputs():
 [data-testid="stMetricValue"] {font-size:clamp(20px,2.1vw,32px);}
 [data-testid="stSidebar"] h2 {font-size:1.05rem;}
 [data-testid="stTabs"] button {font-weight:600;}
+ 
+.solar-hero {min-height:230px;display:flex;flex-direction:column;justify-content:center;padding:32px;isolation:isolate;}
+.solar-hero::after {display:none;}
+.solar-art {position:absolute;right:0;top:0;width:48%;height:100%;z-index:0;opacity:.95;pointer-events:none;}
+.solar-hero p {max-width:55%;}
+.solar-hero h1 {letter-spacing:-2px;}
+.solar-kicker {margin-bottom:12px;}
+[data-testid="stMetric"] {transition:transform .2s ease,box-shadow .2s ease;border-top:3px solid #b9c9be;}
+[data-testid="stMetric"]:hover {transform:translateY(-3px);box-shadow:0 8px 24px #123b2d16;border-top-color:#e8a317;}
+@keyframes solar-rise {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:translateY(0)}}
+.solar-hero {animation:solar-rise .45s ease-out;}
+@media(max-width:700px){.solar-art{opacity:.23;width:65%}.solar-hero p{max-width:100%}.solar-hero{padding:22px;min-height:180px}}
+@media(prefers-reduced-motion:reduce){.solar-hero{animation:none}[data-testid="stMetric"]{transition:none}}
 </style>
 <section class="solar-hero">
+<svg class="solar-art" viewBox="0 0 460 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs><linearGradient id="panel" x2="1" y2="1"><stop stop-color="#417c83"/><stop offset="1" stop-color="#163d50"/></linearGradient><radialGradient id="glow"><stop stop-color="#f5c86b" stop-opacity=".4"/><stop offset="1" stop-color="#f5c86b" stop-opacity="0"/></radialGradient></defs>
+<circle cx="320" cy="75" r="100" fill="url(#glow)"/><circle cx="320" cy="75" r="36" fill="#f5c86b"/>
+<path d="M0 220 L100 125 190 210 290 125 460 220V260H0Z" fill="#32694e"/>
+<path d="M0 240 L140 185 250 225 390 175 460 205V260H0Z" fill="#214d3b"/>
+<g transform="translate(125 155) skewX(-24)"><rect width="220" height="82" rx="4" fill="url(#panel)" stroke="#a5d0c5" stroke-width="2"/><path d="M55 0V82M110 0V82M165 0V82M0 27H220M0 54H220" stroke="#a5d0c5" stroke-opacity=".75"/><path d="M40 82V100M180 82V100" stroke="#c4d5c8" stroke-width="5"/></g>
+</svg>
 <div class="solar-kicker">HELIO X / COMMUNITY ENERGY INTELLIGENCE</div>
 <h1>SOLARPACT</h1>
 <p>Shared solar. Shared opportunity. Plan clean energy that works for everyone.</p>
