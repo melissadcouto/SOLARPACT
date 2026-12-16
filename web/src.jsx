@@ -1,6 +1,7 @@
 import React,{useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import RoofMap from './RoofMap.jsx';
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
 const money=n=>'₹'+fmt(n);
 const tabs=['Overview','Rooftop','Solar','Finance','FairShare','Optimizer','Climate'];
@@ -13,7 +14,7 @@ const chart=(rows,k)=><div className="chart">{rows.map((x,i)=><div className="ba
 return <><header><b className="brand">☀ SOLARPACT</b><nav>{tabs.map(t=><button key={t} className={page===t?'active':''} onClick={()=>S(t)}>{t}</button>)}</nav><span>HELIO X</span></header><main>
 {page==='Overview'&&<section className="hero"><div><small>COMMUNITY ENERGY INTELLIGENCE</small><h1>One community.<br/>A brighter tomorrow.</h1><p>Discover rooftop potential. Share clean energy.<br/>Build a sustainable future together.</p><button className="primary" onClick={()=>S('Rooftop')}>Plan your solar future ↗</button></div><aside>BENGALURU · INDIA<br/>Preliminary feasibility</aside></section>}
 {err&&<p role="alert">{err}</p>}{busy&&<p>Calculating your plan…</p>}
-{page==='Rooftop'&&<section className="panel"><h1>Plan your rooftop</h1><div className="inputs">{[['total_area_m2','Roof area (m²)'],['budget_inr','Budget (₹)'],['tariff','Tariff (₹/kWh)'],['cost_per_kw','Cost per kWp (₹)'],['usable_fraction','Usable fraction']].map(([k,l])=><label key={k}>{l}<input type="number" step="any" value={p[k]} onChange={e=>P({...p,[k]:+e.target.value})}/></label>)}</div><button className="primary" disabled={busy} onClick={()=>run()}>Calculate plan</button></section>}
+{page==='Rooftop'&&<section className="panel"><h1>Plan your rooftop</h1><RoofMap onSelect={id=>P(old=>({...old,building_id:id}))}/><p>Selected rooftop: {p.building_id||"Manual area"}</p><button onClick={()=>P(old=>({...old,building_id:null,shading:false}))}>Use manual area</button><label>Estimate structural shading<input type="checkbox" disabled={!p.building_id} checked={!!p.shading} onChange={e=>P({...p,shading:e.target.checked})}/></label><div className="inputs">{[['total_area_m2','Roof area (m²)'],['budget_inr','Budget (₹)'],['tariff','Tariff (₹/kWh)'],['cost_per_kw','Cost per kWp (₹)'],['usable_fraction','Usable fraction']].map(([k,l])=><label key={k}>{l}<input type="number" disabled={k==="total_area_m2"&&!!p.building_id} step="any" value={p[k]} onChange={e=>P({...p,[k]:+e.target.value})}/></label>)}</div><button className="primary" disabled={busy} onClick={()=>run()}>Calculate plan</button></section>}
 {r&&<><h2>{page==='Overview'?'Energy at a glance':page+' intelligence'}</h2><div className="grid">{card('Annual clean energy',fmt(r.solar.annual_generation_kwh)+' kWh')}{card('Annual net savings',money(r.finance.annual_net_savings_inr))}{card('Potential CO₂ avoided',fmt(r.impact.annual_co2_avoided_tonnes)+' t')}{card('Selected capacity',fmt(r.assumptions.selected_capacity_kw)+' kWp')}</div>
 {['Overview','Solar'].includes(page)&&<section className="panel"><h2>Seasonal solar generation</h2>{chart(r.solar.monthly_generation,'generation_kwh')}</section>}
 {page==='Finance'&&<div className="grid">{card('Net investment',money(r.finance.net_cost_inr))}{card('Simple payback',fmt(r.finance.payback_years)+' years')}{card('Annual maintenance',money(r.finance.annual_maintenance_inr))}</div>}
