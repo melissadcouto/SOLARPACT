@@ -24,7 +24,7 @@ jobs:
       - run: python -m compileall -q app.py engines ui scripts
       - run: python -m pytest -q
   osm:
-    if: github.event_name == 'workflow_dispatch' && inputs.fetch_osm
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.fetch_osm)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +33,7 @@ jobs:
           python-version: '3.12'
       - run: pip install shapely
       - run: python scripts/cache_osm_buildings.py
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v4
         with:
           name: verified-osm-footprints
