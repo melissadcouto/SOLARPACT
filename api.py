@@ -73,6 +73,33 @@ def plan(request: Plan):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
+
+@app.get("/api/shadow-demo")
+def shadow_demo():
+    from engines.shading import calculate_monthly_shading, calculate_sun_positions, create_shadow_polygon
+    from engines.finance import calculate_finance
+    from shapely.geometry import box, mapping
+    from shapely.ops import unary_union
+    # Explicit synthetic teaching site, not a surveyed building.
+    roof = box(0, 0, 20, 15)
+    neighbour = box(22, -3, 32, 18)
+    neighbours = [{"polygon": neighbour, "height_m": 24}]
+    monthly = calculate_monthly_shading(roof, 9, neighbours)
+    from engines.solar import calculate_generation
+    solar = calculate_generation(10, load_solar_data(), monthly_shading=monthly)
+    frames = []
+    for _, pos in calculate_sun_positions().iterrows():
+        shadow = create_shadow_polygon(neighbour, 9, 24, pos.elevation, pos.azimuth)
+        overlap = roof.intersection(shadow)
+        frames.append({"month": int(pos.month), "hour": pos.time.hour + pos.time.minute/60,
+                       "shadow": mapping(shadow.intersection(box(-15,-15,45,30))),
+                       "covered_pct": 100*overlap.area/roof.area})
+    before = solar["annual_unshaded_generation_kwh"]
+    after = solar["annual_generation_kwh"]
+    return serial({"frames":frames,"monthly":monthly,"before":before,"after":after,
+                   "savings_before":calculate_finance(10,before,20000,55000,8)["annual_net_savings_inr"],
+                   "savings_after":calculate_finance(10,after,20000,55000,8)["annual_net_savings_inr"]})
+
 # Serve the production React demo on the same origin as the Python API.
 # This is registered after the API routes; the existing Vite development flow still works.
 WEB_DIST = ROOT / "web" / "dist"
