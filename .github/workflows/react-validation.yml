@@ -1,7 +1,7 @@
 name: Validate React and API
 on:
   push:
-    branches: [automated-completion, helox-ui-integration]
+    branches: [automated-completion, helox-ui-integration, final-integration]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: pip install -r requirements-api.txt pytest httpx
+      - run: pip install -r requirements-api.txt pytest httpx httpx2
       - run: npm ci
         working-directory: web
       - run: npm run build
@@ -33,6 +33,7 @@ jobs:
           assert response.status_code == 200, response.text
           assert abs(response.json()['solar']['annual_generation_kwh'] - 21201.413625) < 1
           assert len(client.get('/api/buildings').json()['features']) == 922
+          assert client.get('/api/shadow-demo').status_code == 200
           assert client.get('/').status_code == 200
           print('Real API and production frontend checks passed')
           PY
