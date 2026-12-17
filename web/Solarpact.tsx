@@ -134,13 +134,14 @@ export const Solarpact = () => {
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
   const [retry,setRetry] = useState(0);
+  const [demands,setDemands] = useState<number[]|null>(null);
   useEffect(()=>{
     const controller = new AbortController();
     setBusy(true);setError('');
     const timer=window.setTimeout(async()=>{
      try {
       const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({
-       total_area_m2:area,usable_fraction:usable/100,budget_inr:budget,cost_per_kw:cost,tariff,alpha:mix/100,strategy,priority,
+       household_demands:demands,total_area_m2:area,usable_fraction:usable/100,budget_inr:budget,cost_per_kw:cost,tariff,alpha:mix/100,strategy,priority,
        building_id:buildingId,shading:!!buildingId&&shading,emission_factor:factor,export_tariff:exportRate,target_annual_generation_kwh:generationTarget,horizon_years:horizon
       })});
       const data=await response.json();
@@ -151,7 +152,7 @@ export const Solarpact = () => {
      finally {if(!controller.signal.aborted)setBusy(false)}
     },200);
     return ()=>{window.clearTimeout(timer);controller.abort()};
-  },[area,usable,budget,cost,tariff,strategy,mix,priority,buildingId,shading,factor,exportRate,generationTarget,horizon,retry]);
+  },[area,usable,budget,cost,tariff,strategy,mix,priority,buildingId,shading,factor,exportRate,generationTarget,horizon,retry,demands]);
   // Results displayed below are returned by the repository's real Python engines.
   const c = {
     capacity:result?.assumptions?.selected_capacity_kw ?? 0,
@@ -197,6 +198,7 @@ export const Solarpact = () => {
     document.getElementById('solar-home')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   const reset = () => {
+    setDemands(null);
     setArea(1000);
     setUsable(65);
     setBudget(1650000);
@@ -285,11 +287,11 @@ export const Solarpact = () => {
     </main>
    </>
    <section className="sp-app" id="solar-planner" aria-label="Interactive solar planner">
-     <div className="sp-app-heading"><div><SectionLabel>SHARED SOLAR DECISION SUPPORT</SectionLabel><h1>{pageTitles[section]}<span>.</span></h1><p>{pageDescriptions[section]}</p></div><div className="sp-demo-label" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"} /> {error?"API needs attention":busy?"Calculating scenario…":"Python engine connected"}<br /><small>Bengaluru · synthetic household demand</small></div></div>
+     <div className="sp-app-heading"><div><SectionLabel>SHARED SOLAR DECISION SUPPORT</SectionLabel><h1>{pageTitles[section]}<span>.</span></h1><p>{pageDescriptions[section]}</p></div><div className="sp-demo-label" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"} /> {error?"API needs attention":busy?"Calculating scenario…":"Python engine connected"}<br /><small>Bengaluru · {demands?'custom':'example'} household demand</small></div></div>
      <div className="sp-planner">
       <aside className="sp-controls">
        <div className="sp-panel"><h3>What do you want to explore?</h3><p>Choose a goal, then enter your rooftop area and budget below.</p><div className="science-guide"><button className="sp-small-button" onClick={()=>{setPriority('Budget First');setSection('optimizer')}}>Affordability</button><button className="sp-small-button" onClick={()=>{setPriority('Savings First');setSection('economics')}}>Savings</button><button className="sp-small-button" onClick={()=>{setPriority('Climate First');setSection('overview')}}>Climate impact</button><button className="sp-small-button" onClick={()=>setSection('fairshare')}>Share credits</button><button className="sp-small-button" onClick={()=>setSection('risk')}>Financial risk</button><button className="sp-small-button" onClick={()=>setSection('guide')}>Help me plan</button><button className="sp-small-button" onClick={()=>setSection('science')}>Learn the formulas</button></div></div><div className="sp-control-heading"><h2>Scenario inputs</h2><button onClick={reset} className="sp-reset">Reset ↺</button></div>
-       <div className="sp-subtitle">ROOFTOP</div>
+       <div className="sp-subtitle">YOUR ELECTRICITY USE</div><p>{demands?'Your household inputs':'Example household data'}</p><button className="sp-small-button" onClick={()=>setDemands(demands?null:[280])}>{demands?'Use demo data':'Enter my consumption'}</button>{demands&&<><NumberInput label="Participating households" value={demands.length} min={1} max={100} onChange={v=>setDemands(old=>Array.from({length:Math.floor(v)},(_,i)=>old?.[i]??280))}/>{demands.map((d,i)=><NumberInput key={i} label={'Household '+(i+1)+' monthly units'} value={d} suffix="kWh" max={100000} onChange={v=>setDemands(old=>old!.map((x,j)=>j===i?v:x))}/>)}</>}<div className="sp-subtitle">ROOFTOP</div>
        <NumberInput label="Total rooftop area" value={buildingId&&result?c.totalArea:area} onChange={setArea} disabled={!!buildingId} suffix="m²" min={0} max={10000} step={50} />
        <div className="sp-map-actions"><button className="sp-small-button" onClick={()=>setSection('rooftop')}>Choose mapped rooftop</button>{buildingId&&<button className="sp-reset" onClick={manualMode}>Use manual area</button>}</div>
        {buildingId&&<p className="sp-note">Selected footprint: {buildingId}</p>}
@@ -316,7 +318,7 @@ export const Solarpact = () => {
         <Metric label="Annual generation" value={fmt(c.annual)} unit="kWh" note="Estimated from monthly GHI" />
         <Metric label="Usable rooftop area" value={fmt(c.usableArea)} unit="m²" note={usable + '% of total rooftop'} />
        </> : section === 'fairshare' ? <>
-        <Metric label="Participating households" value={fmt(c.count)} note="Synthetic demand dataset" />
+        <Metric label="Participating households" value={fmt(c.count)} note={demands?"Custom household demand":"Example demand dataset"} />
         <Metric label="Monthly solar available" value={fmt(c.avg)} unit="kWh" note="Average estimated month" />
         <Metric label="Allocation efficiency" value={fmt(c.utilization, 1)} unit="%" note="Credits utilised vs generated" />
        </> : <>
@@ -363,7 +365,7 @@ export const Solarpact = () => {
        <p className="sp-note">Actual compensation and shared-energy eligibility require independent regulatory and utility verification.</p></div><div className="sp-panel sp-impact"><span className="sp-impact-label">CLIMATE IMPACT</span><strong>{fmt(c.carbon, 1)}<small> t CO₂</small></strong><p>Potential annual avoided operational grid emissions. Assumes generated solar electricity displaces grid electricity; not measured or lifecycle emissions.</p></div></>}
        </>}
        {section==='science'&&<Science result={result} mode="learn"/>}{section==='risk'&&<Science result={result} mode="risk"/>}{section==='seasonal'&&<Science result={result} mode="seasonal"/>}{section==='guide'&&<SolarGuide result={result} navigate={setSection}/>}
-       <details className="sp-method"><summary>Data sources and model limitations</summary><p>Connected to the repository's Python calculation engines through FastAPI. Cached Bengaluru NASA POWER irradiance and OpenStreetMap footprints are used; household electricity demand is synthetic. Structural shading is modelled only for selected footprints with estimated building heights. Tariffs, costs, credit pathways and avoided emissions are assumptions, not measured outcomes. No subsidy is assumed. This is preliminary decision support, not a professional site survey.</p></details>
+       <details className="sp-method"><summary>Data sources and model limitations</summary><p>Connected to the repository's Python calculation engines through FastAPI. Cached Bengaluru NASA POWER irradiance and OpenStreetMap footprints are used; household electricity demand is user-entered or synthetic example data. Structural shading is modelled only for selected footprints with estimated building heights. Tariffs, costs, credit pathways and avoided emissions are assumptions, not measured outcomes. No subsidy is assumed. This is preliminary decision support, not a professional site survey.</p></details>
       </div>
      </div>
    </section>
