@@ -134,9 +134,11 @@ export const Solarpact = () => {
   const [retry,setRetry] = useState(0);
   useEffect(()=>{
     const controller = new AbortController();
+    let deadline: number | undefined;
     setBusy(true);setError('');
     const timer=window.setTimeout(async()=>{
      try {
+      deadline=window.setTimeout(()=>{setError('Solar estimate timed out. Please retry.');setBusy(false);controller.abort()},90000);
       const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({
        total_area_m2:area,usable_fraction:usable/100,budget_inr:budget,cost_per_kw:cost,tariff,alpha:mix/100,strategy,priority,
        building_id:buildingId,shading:!!buildingId&&shading,emission_factor:factor,export_tariff:exportRate,target_annual_generation_kwh:generationTarget,horizon_years:horizon
@@ -146,9 +148,9 @@ export const Solarpact = () => {
       if(!data.solar || !data.roof || !data.finance || !Array.isArray(data.fairshare))throw new Error('Incomplete engine response');
       if(!controller.signal.aborted)setResult(data);
      }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not connect to the SOLARPACT API.')}
-     finally {if(!controller.signal.aborted)setBusy(false)}
+     finally {window.clearTimeout(deadline);if(!controller.signal.aborted)setBusy(false)}
     },200);
-    return ()=>{window.clearTimeout(timer);controller.abort()};
+    return ()=>{window.clearTimeout(timer);window.clearTimeout(deadline);controller.abort()};
   },[area,usable,budget,cost,tariff,strategy,mix,priority,buildingId,shading,factor,exportRate,generationTarget,horizon,retry]);
   // Results displayed below are returned by the repository's real Python engines.
   const c = {
