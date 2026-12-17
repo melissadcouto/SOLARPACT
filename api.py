@@ -13,6 +13,7 @@ app = FastAPI(title="SOLARPACT")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["GET","POST"], allow_headers=["*"])
 
 class Plan(BaseModel):
+    household_demands: list[float] | None = Field(None, min_length=1, max_length=100)
     total_area_m2: float = Field(300, ge=0)
     budget_inr: float = Field(900000, ge=0)
     tariff: float = Field(8, ge=0)
@@ -52,6 +53,11 @@ def plan(request: Plan):
     inputs = request.model_dump()
     inputs.update(households=pd.read_csv(ROOT / "data/households.csv"), area_per_kw=8, performance_ratio=.75, credit_utilization=1, community_subsidy_inr=0, individual_subsidy_inr=0, individual_capacity_kw=3, annual_maintenance_rate=.01)
     try:
+        if request.household_demands is not None:
+            import math
+            if any(not math.isfinite(v) or v < 0 or v > 100000 for v in request.household_demands):
+                raise ValueError('Invalid household consumption')
+            inputs['households'] = pd.DataFrame({'household_id': [f'H{i+1}' for i in range(len(request.household_demands))], 'monthly_consumption_kwh': request.household_demands})
         if request.building_id:
             from engines.geometry import load_building_geojson
             path = ROOT / "data/christ_buildings.geojson"
