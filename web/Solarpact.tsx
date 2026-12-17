@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import './style.css';
 import { Science } from './Science';
 import { SolarGuide } from './SolarGuide';
+import { RoofExplanation, PlanTools } from './PlanTools';
 import RoofMap from './RoofMap.jsx';
 const solarHero = '/assets/solar-hero.webp';
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -364,7 +365,7 @@ export const Solarpact = () => {
        {([['self_consumption','Self-consumption','Pooled local usage'],['grid_export','Grid export','Compensated surplus assumption'],['virtual_net_metering','Simulated virtual net metering','Hypothetical pooled credits']] as const).map(([key,label,note])=><div className={'sp-billing-row '+(key==='virtual_net_metering'?'sp-billing-highlight':'')} key={key}><div><b>{label}</b><small>{note}</small></div><strong>{money(c.scenarios?.[key]?.annual_gross_savings_inr)}<small>/yr</small></strong></div>)}
        <p className="sp-note">Actual compensation and shared-energy eligibility require independent regulatory and utility verification.</p></div><div className="sp-panel sp-impact"><span className="sp-impact-label">CLIMATE IMPACT</span><strong>{fmt(c.carbon, 1)}<small> t CO₂</small></strong><p>Potential annual avoided operational grid emissions. Assumes generated solar electricity displaces grid electricity; not measured or lifecycle emissions.</p></div></>}
        </>}
-       {section==='science'&&<Science result={result} mode="learn"/>}{section==='risk'&&<Science result={result} mode="risk"/>}{section==='seasonal'&&<Science result={result} mode="seasonal"/>}{section==='guide'&&<SolarGuide result={result} navigate={setSection}/>}
+       {section==='rooftop'&&<RoofExplanation result={fresh?result:null}/>} {['overview','guide','economics'].includes(section)&&result&&<PlanTools result={result} fresh={fresh} tariff={tariff}/>} {section==='science'&&<Science result={result} mode="learn"/>}{section==='risk'&&<Science result={result} mode="risk"/>}{section==='seasonal'&&<Science result={result} mode="seasonal"/>}{section==='guide'&&<SolarGuide result={result} navigate={setSection}/>}
        <details className="sp-method"><summary>Data sources and model limitations</summary><p>Connected to the repository's Python calculation engines through FastAPI. Cached Bengaluru NASA POWER irradiance and OpenStreetMap footprints are used; household electricity demand is user-entered or synthetic example data. Structural shading is modelled only for selected footprints with estimated building heights. Tariffs, costs, credit pathways and avoided emissions are assumptions, not measured outcomes. No subsidy is assumed. This is preliminary decision support, not a professional site survey.</p></details>
       </div>
      </div>
