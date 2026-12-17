@@ -13,6 +13,7 @@ app = FastAPI(title="SOLARPACT")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["GET","POST"], allow_headers=["*"])
 
 class Plan(BaseModel):
+    household_demands: list[float] | None = Field(None, min_length=1, max_length=100)
     total_area_m2: float = Field(300, ge=0)
     budget_inr: float = Field(900000, ge=0)
     tariff: float = Field(8, ge=0)
@@ -52,6 +53,11 @@ def plan(request: Plan):
     inputs = request.model_dump()
     inputs.update(households=pd.read_csv(ROOT / "data/households.csv"), area_per_kw=8, performance_ratio=.75, credit_utilization=1, community_subsidy_inr=0, individual_subsidy_inr=0, individual_capacity_kw=3, annual_maintenance_rate=.01)
     try:
+        if request.household_demands is not None:
+            import math
+            if any(not math.isfinite(v) or v < 0 or v > 100000 for v in request.household_demands):
+                raise ValueError('Invalid household consumption')
+            inputs['households'] = pd.DataFrame({'household_id': [f'H{i+1}' for i in range(len(request.household_demands))], 'monthly_consumption_kwh': request.household_demands})
         if request.building_id:
             from engines.geometry import load_building_geojson
             path = ROOT / "data/christ_buildings.geojson"
@@ -66,6 +72,33 @@ def plan(request: Plan):
         return serial(calculate_results(inputs, load_solar_data(), selected_priority=request.priority))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/shadow-demo")
+def shadow_demo():
+    from engines.shading import calculate_monthly_shading, calculate_sun_positions, create_shadow_polygon
+    from engines.finance import calculate_finance
+    from shapely.geometry import box, mapping
+    from shapely.ops import unary_union
+    # Explicit synthetic teaching site, not a surveyed building.
+    roof = box(0, 0, 20, 15)
+    neighbour = box(22, -3, 32, 18)
+    neighbours = [{"polygon": neighbour, "height_m": 24}]
+    monthly = calculate_monthly_shading(roof, 9, neighbours)
+    from engines.solar import calculate_generation
+    solar = calculate_generation(10, load_solar_data(), monthly_shading=monthly)
+    frames = []
+    for _, pos in calculate_sun_positions().iterrows():
+        shadow = create_shadow_polygon(neighbour, 9, 24, pos.elevation, pos.azimuth)
+        overlap = roof.intersection(shadow)
+        frames.append({"month": int(pos.month), "hour": pos.time.hour + pos.time.minute/60,
+                       "shadow": mapping(shadow.intersection(box(-15,-15,45,30))),
+                       "covered_pct": 100*overlap.area/roof.area})
+    before = solar["annual_unshaded_generation_kwh"]
+    after = solar["annual_generation_kwh"]
+    return serial({"frames":frames,"monthly":monthly,"before":before,"after":after,
+                   "savings_before":calculate_finance(10,before,20000,55000,8)["annual_net_savings_inr"],
+                   "savings_after":calculate_finance(10,after,20000,55000,8)["annual_net_savings_inr"]})
 
 # Serve the production React demo on the same origin as the Python API.
 # This is registered after the API routes; the existing Vite development flow still works.
