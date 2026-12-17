@@ -1,0 +1,26 @@
+name: Browser smoke tests
+on:
+  push:
+    branches: [irene-advanced-analytics-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: pip install -r requirements-api.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: |
+          python -m uvicorn api:app --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/api/health && break; sleep 2; done
+          python tests/browser_smoke.py
