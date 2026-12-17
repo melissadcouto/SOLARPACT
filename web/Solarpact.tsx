@@ -1,9 +1,16 @@
+import {ShadowLab} from './ShadowLab';
 import React, { useEffect, useState } from 'react';
 import './style.css';
+import {PublicPlanner} from './PublicPlanner';
+import { Story, Recommendations, Studio, Readiness } from './Journey';
+import { Science } from './Science';
+import { BillScan } from './BillScan';
+import { SolarGuide } from './SolarGuide';
+import { RoofExplanation, PlanTools } from './PlanTools';
 import RoofMap from './RoofMap.jsx';
 const solarHero = '/assets/solar-hero.webp';
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-type Section = 'overview' | 'rooftop' | 'optimizer' | 'fairshare' | 'economics';
+type Section = 'overview' | 'rooftop' | 'optimizer' | 'fairshare' | 'economics' | 'science' | 'risk' | 'seasonal' | 'guide';
 type Priority = 'Budget First' | 'Savings First' | 'Climate First';
 const PRIORITIES: {id:Priority,key:string,description:string}[] = [
  {id:'Budget First',key:'budget_first',description:'Lowest investment meeting your target'},
@@ -107,6 +114,8 @@ function NumberInput({
   return <label className="sp-number"><span>{label}</span><div>{prefix && <span>{prefix}</span>}<input aria-label={label} type="number" disabled={disabled} value={value} min={min} max={max} step={step} onChange={e => onChange(Math.max(min, Math.min(max, Number(e.target.value) || min)))} />{suffix && <span>{suffix}</span>}</div></label>;
 }
 export const Solarpact = () => {
+  const [homeType,setHomeType]=useState('apartment');
+  const [technical,setTechnical]=useState(false);
   const [page, setPage] = useState<'home' | 'planner'>('home');
   const [navOpen, setNavOpen] = useState(false);
   const [area, setArea] = useState(1000),
@@ -132,13 +141,14 @@ export const Solarpact = () => {
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
   const [retry,setRetry] = useState(0);
+  const [demands,setDemands] = useState<number[]|null>(null);
   useEffect(()=>{
     const controller = new AbortController();
     setBusy(true);setError('');
     const timer=window.setTimeout(async()=>{
      try {
       const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({
-       total_area_m2:area,usable_fraction:usable/100,budget_inr:budget,cost_per_kw:cost,tariff,alpha:mix/100,strategy,priority,
+       household_demands:demands,total_area_m2:area,usable_fraction:usable/100,budget_inr:budget,cost_per_kw:cost,tariff,alpha:mix/100,strategy,priority,
        building_id:buildingId,shading:!!buildingId&&shading,emission_factor:factor,export_tariff:exportRate,target_annual_generation_kwh:generationTarget,horizon_years:horizon
       })});
       const data=await response.json();
@@ -149,7 +159,7 @@ export const Solarpact = () => {
      finally {if(!controller.signal.aborted)setBusy(false)}
     },200);
     return ()=>{window.clearTimeout(timer);controller.abort()};
-  },[area,usable,budget,cost,tariff,strategy,mix,priority,buildingId,shading,factor,exportRate,generationTarget,horizon,retry]);
+  },[area,usable,budget,cost,tariff,strategy,mix,priority,buildingId,shading,factor,exportRate,generationTarget,horizon,retry,demands]);
   // Results displayed below are returned by the repository's real Python engines.
   const c = {
     capacity:result?.assumptions?.selected_capacity_kw ?? 0,
@@ -187,14 +197,16 @@ export const Solarpact = () => {
     setPage('planner');
     setSection(target);
     setNavOpen(false);
-    document.getElementById('solar-planner')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    requestAnimationFrame(()=>document.getElementById('solar-planner')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   };
   const goHome = () => {
+    setTechnical(false);
     setPage('home');
     setNavOpen(false);
     document.getElementById('solar-home')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   const reset = () => {
+    setDemands(null);
     setArea(1000);
     setUsable(65);
     setBudget(1650000);
@@ -206,6 +218,10 @@ export const Solarpact = () => {
     setStrategy('smart');
     setMix(50);
   };
+  const loadPreset=(id:string)=>{manualMode();setHomeType(id==='community'?'community':'house');setArea(id==='community'?1000:id==='limited'?20:100);setUsable(id==='limited'?20:65);setBudget(id==='community'?1650000:id==='limited'?100000:150000);setDemands(Array.from({length:id==='community'?30:1},()=>250));setSection('overview');};
+  const [saveNotice,setSaveNotice]=useState('');
+  const saveProgress=()=>{try{localStorage.setItem('solarpact-journey-v1',JSON.stringify({area,usable,budget,cost,tariff,shading,factor,strategy,mix,exportRate,buildingId,priority,generationTarget,horizon,demands,homeType}));setSaveNotice('Scenario saved on this browser.');}catch{setSaveNotice('Browser storage unavailable.');}};
+  const resumeProgress=()=>{try{const raw=localStorage.getItem('solarpact-journey-v1');if(!raw){setSaveNotice('No saved scenario.');return;}const v=JSON.parse(raw);setArea(v.area);setUsable(v.usable);setBudget(v.budget);setCost(v.cost);setTariff(v.tariff);setShading(v.shading);setFactor(v.factor);setStrategy(v.strategy);setMix(v.mix);setExportRate(v.exportRate);setBuildingId(v.buildingId);setPriority(v.priority);setGenerationTarget(v.generationTarget);setHorizon(v.horizon);setDemands(v.demands);setHomeType(v.homeType);setSaveNotice('Saved inputs restored; recalculating.');}catch{setSaveNotice('Unable to restore saved scenario.');}};
   const download = () => {
     const rows = [['Household', 'Monthly demand (kWh)', 'Allocated (kWh)', 'Utilised (kWh)', 'Monthly gross savings (INR)'], ...c.households.map(h => [h.id, h.demand, h.allocation.toFixed(2), h.used.toFixed(2), h.saving.toFixed(2)])];
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], {
@@ -219,13 +235,13 @@ export const Solarpact = () => {
     URL.revokeObjectURL(url);
   };
   const maxMonth = Math.max(...c.monthly, 1);
-  const pageTitles:Record<Section,string> = {overview:'Solar assessment',rooftop:'Rooftop map',optimizer:'Budget optimiser',fairshare:'FairShare allocation',economics:'Economics & impact'};
+  const pageTitles:Record<Section,string> = {overview:'Solar assessment',rooftop:'Rooftop map',optimizer:'Budget optimiser',fairshare:'FairShare allocation',economics:'Economics & impact',science:'Science & calculators',risk:'Financial risk',seasonal:'Seasonal energy balance',guide:'Your solar journey'};
   const pageDescriptions:Record<Section,string> = {
    overview:'Estimate rooftop capacity, seasonal generation and budget feasibility.',
    rooftop:'Select a cached Bengaluru building footprint or enter a rooftop area manually.',
    optimizer:'Compare genuine Python engine installation scenarios under your constraints.',
    fairshare:'Distribute estimated solar generation across the community and compare allocation strategies.',
-   economics:'Evaluate indicative cost, allocation-adjusted savings and environmental impact.'};
+   economics:'Evaluate indicative cost, allocation-adjusted savings and environmental impact.',science:'Explore formulas and data.',risk:'Explore financial uncertainty.',seasonal:'Compare monthly supply and demand.',guide:'Explore access, participation and next steps.'};
   return <div className="sp-site" id="solar-home">
    <header className="sp-header">
     <a href="#solar-home" className="sp-brand-button" onClick={goHome} aria-label="Solarpact home"><Mark /></a>
@@ -235,59 +251,18 @@ export const Solarpact = () => {
      <a href="#solar-planner" className={page === 'planner' && section === 'fairshare' ? 'sp-nav-active' : ''} onClick={() => openPlanner('fairshare')}>FairShare</a>
      <a href="#solar-planner" className={page === 'planner' && section === 'economics' ? 'sp-nav-active' : ''} onClick={() => openPlanner('economics')}>Impact & savings</a>
     </nav>
-    <a href="#solar-planner" className="sp-header-cta" onClick={() => openPlanner()}>Open planner <Arrow /></a>
+    <button className="sp-header-cta" title={technical?"Return to public experience":"Technical Studio"} aria-label={technical?"Return to public experience":"Open Technical Studio"} onClick={()=>{if(technical)goHome();else{setTechnical(true);openPlanner("overview")}}}>{technical?"Public experience":"⌘"}</button>
     <button className="sp-mobile-menu" onClick={() => setNavOpen(!navOpen)} aria-expanded={navOpen} aria-label="Toggle navigation">{navOpen ? '×' : '☰'}</button>
    </header>
    <>
-    <main>
-     <section className="sp-hero">
-      <div className="sp-hero-copy">
-       <SectionLabel>COMMUNITY SOLAR, REIMAGINED</SectionLabel>
-       <h1>Power belongs<br />to <span>everyone.</span></h1>
-       <p className="sp-hero-description">One rooftop. Many households. A smarter way to plan, share and benefit from solar energy.</p>
-       <div className="sp-hero-actions"><a href="#solar-planner" className="sp-primary" onClick={() => openPlanner()}>Explore solar potential <Arrow /></a><button className="sp-text-btn" onClick={() => {
-                setTour(true);
-                document.getElementById('sp-how')?.scrollIntoView({
-                  behavior: 'smooth'
-                });
-              }}>How it works <span>↓</span></button></div>
-       <div className="sp-hero-credit"><span className="sp-helio-symbol">✳</span><span>Built by <b>Team HELIO X</b><br /><span>CODE4CLIMATE · CHRIST University</span></span></div>
-      </div>
-      <div className="sp-hero-image">
-       <img src={solarHero} alt="Illustrative aerial view of apartment buildings fitted with solar panels" />
-       <div className="sp-photo-overlay" />
-       <div className="sp-image-top"><span><span className="sp-pulse" /> SHARED SOLAR</span><span>BENGALURU, INDIA</span></div>
-       <div className="sp-photo-card">
-        <div className="sp-sun-icon">☀</div><div><span>Example community scenario</span><strong>{result ? fmt(c.capacity,1) : '—'} <small>kWp</small></strong><span>Feasible installed capacity</span></div>
-        <a href="#solar-planner" aria-label="Explore example community scenario" className="sp-photo-button" onClick={() => openPlanner()}><Arrow /></a>
-       </div>
-       <div className="sp-image-caption">ILLUSTRATIVE ROOFTOP VISUAL</div>
-      </div>
-     </section>
-     <section className="sp-scenario-strip" aria-label="Illustrative solar scenario">
-      <div className="sp-strip-intro"><span className="sp-section-label sp-light-label"><span className="sp-section-dot" />DEMO SCENARIO</span><h2>See what shared<br />solar can do.</h2><a href="#solar-planner" onClick={() => openPlanner()}>Adjust the assumptions <Arrow /></a></div>
-      <div className="sp-strip-stat"><strong>{result?fmt(c.annual):'—'}</strong><span>kWh / year</span><p>Estimated generation</p></div>
-      <div className="sp-strip-stat"><strong>{result?fmt(c.count):'—'}</strong><span>households</span><p>Synthetic community dataset</p></div>
-      <div className="sp-strip-stat"><strong>{result?fmt(c.carbon,1):'—'}</strong><span>tonnes CO₂ / year</span><p>Potential avoided grid emissions</p></div>
-     </section>
-     <section id="sp-how" className={'sp-how ' + (tour ? 'sp-tour' : '')}>
-      <div className="sp-how-heading"><SectionLabel>FROM ROOFTOP TO HOUSEHOLD</SectionLabel><h2>Better decisions.<br />Shared opportunity.</h2><p>Turn a community's available roof space, budget and energy demand into a transparent solar scenario.</p></div>
-      <div className="sp-process">
-       <button onClick={() => openPlanner('rooftop')}><span className="sp-process-icon">▦</span><span><b>Assess the roof</b><small>Estimate usable area and feasible solar capacity.</small></span><Arrow /></button>
-       <button onClick={() => openPlanner('overview')}><span className="sp-process-icon">☀</span><span><b>Forecast generation</b><small>Compare seasonal solar yield and shading assumptions.</small></span><Arrow /></button>
-       <button onClick={() => openPlanner('fairshare')}><span className="sp-process-icon">◎</span><span><b>Share the benefits</b><small>Test equal, demand-based or hybrid energy allocation.</small></span><Arrow /></button>
-       <button onClick={() => openPlanner('economics')}><span className="sp-process-icon">₹</span><span><b>Understand the impact</b><small>Explore cost, estimated savings and climate benefits.</small></span><Arrow /></button>
-      </div>
-     </section>
-     <section className="sp-callout"><div><SectionLabel>PLANNING IS THE FIRST STEP</SectionLabel><h2>Make your roof<br />work for the community.</h2></div><a href="#solar-planner" className="sp-primary" onClick={() => openPlanner()}>Start a scenario <Arrow /></a></section>
-    </main>
+    {page==='home'&&<Story onStart={type=>{setHomeType(type);setTechnical(false);openPlanner('guide')}} onTechnical={()=>{setTechnical(true);openPlanner('overview')}}/>}
    </>
-   <section className="sp-app" id="solar-planner" aria-label="Interactive solar planner">
-     <div className="sp-app-heading"><div><SectionLabel>SHARED SOLAR DECISION SUPPORT</SectionLabel><h1>{pageTitles[section]}<span>.</span></h1><p>{pageDescriptions[section]}</p></div><div className="sp-demo-label" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"} /> {error?"API needs attention":busy?"Calculating scenario…":"Python engine connected"}<br /><small>Bengaluru · synthetic household demand</small></div></div>
+   <section hidden={page==='home'} className="sp-app" id="solar-planner" aria-label="Interactive solar planner">
+     {!technical?<PublicPlanner {...{c,result,fresh,busy,error,homeType,setHomeType,demands,setDemands,buildingId,selectBuilding,manualMode,area,setArea,usable,setUsable,shading,setShading,budget,setBudget,tariff,setTariff,priority,setPriority,cost,saveProgress,resumeProgress,saveNotice}}/>:<><div className="sp-panel"><button className="sp-small-button" onClick={saveProgress}>Save scenario locally</button> <button className="sp-small-button" onClick={resumeProgress}>Resume saved scenario</button> <button className="sp-small-button" onClick={()=>{try{localStorage.removeItem("solarpact-journey-v1");setSaveNotice("Saved scenario cleared.");}catch{setSaveNotice("Browser storage unavailable.");}}}>Clear saved scenario</button><p role="status">{saveNotice}</p></div><div className="sp-app-heading"><div><SectionLabel>{technical?'HELIO X · TECHNICAL STUDIO':'YOUR PERSONAL SOLAR JOURNEY'}</SectionLabel><h1>{pageTitles[section]}<span>.</span></h1><p>{pageDescriptions[section]}</p></div><div className="sp-demo-label" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"} /> {error?"API needs attention":busy?"Calculating scenario…":"Python engine connected"}<br /><small>Bengaluru · {demands?'custom':'example'} household demand</small></div></div>
      <div className="sp-planner">
       <aside className="sp-controls">
-       <div className="sp-control-heading"><h2>Scenario inputs</h2><button onClick={reset} className="sp-reset">Reset ↺</button></div>
-       <div className="sp-subtitle">ROOFTOP</div>
+       <div className="sp-panel"><h3>What do you want to explore?</h3><p>Choose a goal, then enter your rooftop area and budget below.</p><div className="science-guide"><button className="sp-small-button" onClick={()=>{setPriority('Budget First');setSection('optimizer')}}>Affordability</button><button className="sp-small-button" onClick={()=>{setPriority('Savings First');setSection('economics')}}>Savings</button><button className="sp-small-button" onClick={()=>{setPriority('Climate First');setSection('overview')}}>Climate impact</button><button className="sp-small-button" onClick={()=>setSection('fairshare')}>Share credits</button><button className="sp-small-button" onClick={()=>setSection('risk')}>Financial risk</button><button className="sp-small-button" onClick={()=>setSection('guide')}>Help me plan</button><button className="sp-small-button" onClick={()=>setSection('science')}>Learn the formulas</button></div></div><div className="sp-control-heading"><h2>Scenario inputs</h2><button onClick={reset} className="sp-reset">Reset ↺</button></div>
+       <div className="sp-subtitle">YOUR ELECTRICITY USE</div><p>{demands?'Your household inputs':'Example household data'}</p><button className="sp-small-button" onClick={()=>setDemands(demands?null:[280])}>{demands?'Use demo data':'Enter my consumption'}</button>{demands&&<><NumberInput label="Participating households" value={demands.length} min={1} max={100} onChange={v=>setDemands(old=>Array.from({length:Math.floor(v)},(_,i)=>old?.[i]??280))}/>{demands.map((d,i)=><NumberInput key={i} label={'Household '+(i+1)+' monthly units'} value={d} suffix="kWh" min={0} max={100000} onChange={v=>setDemands(old=>old!.map((x,j)=>j===i?v:x))}/>)}</>}<div className="sp-subtitle">ROOFTOP</div>
        <NumberInput label="Total rooftop area" value={buildingId&&result?c.totalArea:area} onChange={setArea} disabled={!!buildingId} suffix="m²" min={0} max={10000} step={50} />
        <div className="sp-map-actions"><button className="sp-small-button" onClick={()=>setSection('rooftop')}>Choose mapped rooftop</button>{buildingId&&<button className="sp-reset" onClick={manualMode}>Use manual area</button>}</div>
        {buildingId&&<p className="sp-note">Selected footprint: {buildingId}</p>}
@@ -302,10 +277,10 @@ export const Solarpact = () => {
        <div className="sp-updates" role="status"><span className={fresh?"sp-pulse":"sp-status-pending"}/> {busy?"Calculating with Python…":error?"Last calculation failed":result?"Results from Python engines":"Waiting for API"}</div>
       </aside>
       <div className="sp-results">
-       <div className="sp-results-nav" role="tablist" aria-label="Analysis section">{([['overview','Energy overview'], ['rooftop','Rooftop map'], ['optimizer','Optimiser'], ['fairshare','FairShare allocation'], ['economics','Economics & impact']] as const).map(([id, name]) => <button role="tab" aria-selected={section === id} className={section === id ? 'sp-tab-on' : ''} key={id} onClick={() => setSection(id)}>{name}</button>)}</div>
+       <div className="sp-results-nav" role="tablist" aria-label="Analysis section">{([['overview','Energy overview'], ['rooftop','Rooftop map'], ['optimizer','Optimiser'], ['fairshare','FairShare allocation'], ['economics','Economics & impact'], ['risk','Financial risk'], ['seasonal','Seasonal balance'], ['guide','Solar guide'], ['science','Science & calculators']] as const).map(([id, name]) => <button role="tab" aria-selected={section === id} className={section === id ? 'sp-tab-on' : ''} key={id} onClick={() => setSection(id)}>{name}</button>)}</div>
        {error&&<div className="sp-error" role="alert"><b>Could not calculate this scenario.</b><p>{error}</p><p>{result?"Showing the last successful calculation. Adjust the inputs or select another priority.":"Start the SOLARPACT Python API and retry."}</p><button className="sp-small-button" onClick={()=>setRetry(v=>v+1)}>Retry calculation</button></div>}
        {busy&&<p className="sp-busy" role="status">Calculating the scenario using your real Python engines… {result?"Showing the preceding calculation.":""}</p>}
-       {section==='rooftop'&&<div className="sp-panel sp-map-panel"><div className="sp-panel-title"><div><h2>Find a rooftop in Bengaluru</h2><p>Cached OpenStreetMap building outlines. Select a footprint to connect mapped footprint geometry to the feasibility engine.</p></div><button className="sp-small-button" onClick={manualMode}>Manual area</button></div><RoofMap selectedId={buildingId} onSelect={selectBuilding}/><p className="sp-note">{buildingId?"Selected building "+buildingId+(result?" · estimated footprint "+fmt(c.totalArea,1)+" m²":""):"No mapped building selected. The manual input remains available."}</p><button className="sp-primary" onClick={()=>setSection('overview')}>View generation <Arrow/></button></div>}
+       {section==='rooftop'&&<ShadowLab/>}{section==='rooftop'&&<div className="sp-panel sp-map-panel"><div className="sp-panel-title"><div><h2>Find a rooftop in Bengaluru</h2><p>Cached OpenStreetMap building outlines. Select a footprint to connect mapped footprint geometry to the feasibility engine.</p></div><button className="sp-small-button" onClick={manualMode}>Manual area</button></div><RoofMap selectedId={buildingId} onSelect={selectBuilding}/><p className="sp-note">{buildingId?"Selected building "+buildingId+(result?" · estimated footprint "+fmt(c.totalArea,1)+" m²":""):"No mapped building selected. The manual input remains available."}</p><button className="sp-primary" onClick={()=>setSection('overview')}>View generation <Arrow/></button></div>}
        {!result && !error && <div className="sp-panel sp-loading"><h2>Preparing your first solar scenario</h2><p>Connecting to the local backend. The website never substitutes invented results for a failed API request.</p></div>}
        {result&&<>
        <div className="sp-metric-grid">
@@ -314,7 +289,7 @@ export const Solarpact = () => {
         <Metric label="Annual generation" value={fmt(c.annual)} unit="kWh" note="Estimated from monthly GHI" />
         <Metric label="Usable rooftop area" value={fmt(c.usableArea)} unit="m²" note={usable + '% of total rooftop'} />
        </> : section === 'fairshare' ? <>
-        <Metric label="Participating households" value={fmt(c.count)} note="Synthetic demand dataset" />
+        <Metric label="Participating households" value={fmt(c.count)} note={demands?"Custom household demand":"Example demand dataset"} />
         <Metric label="Monthly solar available" value={fmt(c.avg)} unit="kWh" note="Average estimated month" />
         <Metric label="Allocation efficiency" value={fmt(c.utilization, 1)} unit="%" note="Credits utilised vs generated" />
        </> : <>
@@ -360,9 +335,11 @@ export const Solarpact = () => {
        {([['self_consumption','Self-consumption','Pooled local usage'],['grid_export','Grid export','Compensated surplus assumption'],['virtual_net_metering','Simulated virtual net metering','Hypothetical pooled credits']] as const).map(([key,label,note])=><div className={'sp-billing-row '+(key==='virtual_net_metering'?'sp-billing-highlight':'')} key={key}><div><b>{label}</b><small>{note}</small></div><strong>{money(c.scenarios?.[key]?.annual_gross_savings_inr)}<small>/yr</small></strong></div>)}
        <p className="sp-note">Actual compensation and shared-energy eligibility require independent regulatory and utility verification.</p></div><div className="sp-panel sp-impact"><span className="sp-impact-label">CLIMATE IMPACT</span><strong>{fmt(c.carbon, 1)}<small> t CO₂</small></strong><p>Potential annual avoided operational grid emissions. Assumes generated solar electricity displaces grid electricity; not measured or lifecycle emissions.</p></div></>}
        </>}
-       <details className="sp-method"><summary>Data sources and model limitations</summary><p>Connected to the repository's Python calculation engines through FastAPI. Cached Bengaluru NASA POWER irradiance and OpenStreetMap footprints are used; household electricity demand is synthetic. Structural shading is modelled only for selected footprints with estimated building heights. Tariffs, costs, credit pathways and avoided emissions are assumptions, not measured outcomes. No subsidy is assumed. This is preliminary decision support, not a professional site survey.</p></details>
+       {!technical&&['overview','rooftop','guide'].includes(section)&&<Readiness result={result} fresh={fresh}/>} {technical&&section==='overview'&&<Studio onNavigate={setSection} onPreset={loadPreset}/>} {!technical&&['overview','guide','optimizer','rooftop'].includes(section)&&<Recommendations result={result} budget={budget} cost={cost} type={homeType} onNavigate={setSection} fresh={fresh}/>} {section==='rooftop'&&<RoofExplanation result={fresh?result:null}/>} {['overview','guide','economics'].includes(section)&&result&&<PlanTools result={result} fresh={fresh} tariff={tariff}/>} {section==='science'&&<Science result={result} mode="learn"/>}{section==='risk'&&<Science result={result} mode="risk"/>}{section==='seasonal'&&<Science result={result} mode="seasonal"/>}{section==='guide'&&<><section className="sp-panel"><h2>Start your solar journey</h2><p>1. Enter your electricity use below or use the example data. 2. Select a roof and budget. 3. Compare plans. 4. Review fairness and risks before saving your report.</p><div className="science-buttons">{(['rooftop','optimizer','fairshare','risk','economics'] as ('rooftop'|'optimizer'|'fairshare'|'risk'|'economics')[]).map((x,i)=><button key={x} className="sp-small-button" onClick={()=>setSection(x)}>{['Choose roof','Compare plans','Share energy','Check risks','Review costs'][i]}</button>)}</div></section><BillScan onApply={v=>setDemands(old=>old?[v,...old.slice(1)]:[v])}/><SolarGuide result={result} navigate={setSection}/></>}
+       <details className="sp-method"><summary>Data sources and model limitations</summary><p>Connected to the repository's Python calculation engines through FastAPI. Cached Bengaluru NASA POWER irradiance and OpenStreetMap footprints are used; household electricity demand is user-entered or synthetic example data. Structural shading is modelled only for selected footprints with estimated building heights. Tariffs, costs, credit pathways and avoided emissions are assumptions, not measured outcomes. No subsidy is assumed. This is preliminary decision support, not a professional site survey.</p></details>
       </div>
      </div>
+   </>}
    </section>
    <footer className="sp-footer"><div><Mark light /><p>Shared solar. Shared opportunity.</p></div><div><span>TEAM HELIO X</span><b>CODE4CLIMATE 2026</b><small>CHRIST University, Bengaluru</small></div><div><span>PRELIMINARY DECISION SUPPORT</span><small>Estimates are illustrative, not certified engineering or financial advice.</small></div></footer>
  </div>;
